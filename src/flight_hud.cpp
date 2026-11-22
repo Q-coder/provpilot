@@ -59,8 +59,7 @@ void FlightHud::_bind_methods()
 	ClassDB::bind_method(D_METHOD("is_intro_hud_visible"), &FlightHud::is_intro_hud_visible);
 	ClassDB::bind_method(D_METHOD("set_intro_status", "text"), &FlightHud::set_intro_status);
 	ClassDB::bind_method(D_METHOD("set_intro_bar", "frac"), &FlightHud::set_intro_bar);
-	ClassDB::bind_method(D_METHOD("reset_intro_progress"), &FlightHud::reset_intro_progress);
-	ClassDB::bind_method(D_METHOD("update_intro", "distance_m", "pending_count", "loading"), &FlightHud::update_intro);
+	ClassDB::bind_method(D_METHOD("update_intro", "distance_m"), &FlightHud::update_intro);
 	ClassDB::bind_method(D_METHOD("get_intro_hud"), &FlightHud::get_intro_hud);
 	ClassDB::bind_method(D_METHOD("get_intro_dist_label"), &FlightHud::get_intro_dist_label);
 	ClassDB::bind_method(D_METHOD("get_intro_status_label"), &FlightHud::get_intro_status_label);
@@ -606,15 +605,7 @@ void FlightHud::set_intro_bar(double frac)
 	intro_bar->set_size(Vector2(w, intro_bar->get_size().y));
 }
 
-void FlightHud::reset_intro_progress()
-{
-	intro_pending_prev = -1;
-	intro_done = 0;
-	intro_shown = 0.0;
-	set_intro_bar(0.0);
-}
-
-void FlightHud::update_intro(double distance_m, int pending_count, bool loading)
+void FlightHud::update_intro(double distance_m)
 {
 	if (intro_hud == nullptr || !intro_hud->is_visible())
 	{
@@ -633,23 +624,6 @@ void FlightHud::update_intro(double distance_m, int pending_count, bool loading)
 		}
 		intro_dist_label->set_text(buf);
 	}
-	if (loading || pending_count < 0)
-	{
-		return; // the bar shows the loading phases
-	}
-	// Completed work = decreases of the pending count; new requests (the
-	// descending camera keeps asking for finer rings) only add to the
-	// denominator. The shown fraction never goes back, it just pauses.
-	if (intro_pending_prev >= 0 && pending_count < intro_pending_prev)
-	{
-		intro_done += intro_pending_prev - pending_count;
-	}
-	intro_pending_prev = pending_count;
-	const int total = intro_done + pending_count;
-	// nothing queued and nothing done yet: the streamer has not started, not "all done"
-	const double frac = total == 0 ? (intro_done > 0 ? 1.0 : 0.0) : (double)intro_done / (double)total;
-	intro_shown = Math::max(intro_shown, Math::clamp(frac, 0.0, 1.0));
-	set_intro_bar(intro_shown);
 }
 
 CanvasLayer *FlightHud::get_intro_hud() const { return intro_hud; }

@@ -18,6 +18,7 @@ void LoadingProgress::_bind_methods()
 	ClassDB::bind_method(D_METHOD("is_complete"), &LoadingProgress::is_complete);
 	ClassDB::bind_method(D_METHOD("get_phase_progress"), &LoadingProgress::get_phase_progress);
 	ClassDB::bind_method(D_METHOD("get_phase"), &LoadingProgress::get_phase);
+	ClassDB::bind_method(D_METHOD("get_overall_progress"), &LoadingProgress::get_overall_progress);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_SCENERY", PHASE_SCENERY);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_FDM_INIT", PHASE_FDM_INIT);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_STABILIZE", PHASE_STABILIZE);
@@ -38,6 +39,7 @@ void LoadingProgress::begin_fly_loading()
 	_phase = PHASE_SCENERY;
 	_phase_start_msec = _fly_loading_start_msec;
 	_phase_progress = 0.0;
+	_overall = 0.0;
 }
 
 double LoadingProgress::update(int loaded, int total, bool is_fly_loading, bool terrain_init_pending, int rebase_cooldown, int rebase_cooldown_frames)
@@ -128,6 +130,15 @@ double LoadingProgress::update(int loaded, int total, bool is_fly_loading, bool 
 	_status_text = status_text;
 	_complete = complete;
 
+	// One bar for the whole wait: each phase owns a share of it, and the value
+	// never goes back (a phase that restarts, or a tile ring that grows, only
+	// pauses it). Full exactly when the simulation may run.
+	static const double phase_start[] = {0.0, 0.6, 0.85, 1.0};
+	static const double phase_end[] = {0.6, 0.85, 1.0, 1.0};
+	const int pi = std::max(0, std::min(phase, 3));
+	const double overall = complete ? 1.0 : phase_start[pi] + (phase_end[pi] - phase_start[pi]) * _phase_progress;
+	_overall = std::max(_overall, std::min(overall, 1.0));
+
 	return progress;
 }
 
@@ -144,6 +155,11 @@ bool LoadingProgress::is_complete() const
 double LoadingProgress::get_phase_progress() const
 {
 	return _phase_progress;
+}
+
+double LoadingProgress::get_overall_progress() const
+{
+	return _overall;
 }
 
 int LoadingProgress::get_phase() const

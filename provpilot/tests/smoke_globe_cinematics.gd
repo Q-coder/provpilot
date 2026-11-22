@@ -197,10 +197,10 @@ func _process(_delta: float) -> void:
 				check(app_ref._hud.get_intro_status_label() != null and app_ref._hud.get_intro_status_label().text != "" and app_ref._hud.get_intro_status_label().text != "Loading scenery",
 					"intro HUD shows the loading status while the destination loads (%s)" % (app_ref._hud.get_intro_status_label().text if app_ref._hud.get_intro_status_label() else "<none>"))
 				check(app_ref._intro_zoom.get_hold_at_end(), "zoom set to wait on the spot view until loading completes")
-				var ph: float = app_ref._loading_progress.get_phase_progress()
+				var ph: float = app_ref._loading_progress.get_overall_progress()
 				var want_px: float = app_ref._hud.get_intro_bar_bg().size.x * ph
 				check(ph >= 0.0 and ph <= 1.0 and absf(app_ref._hud.get_intro_bar().custom_minimum_size.x - want_px) <= 2.0,
-					"intro bar shows the current loading phase's own progress (phase %d at %.2f, %.0f of %.0f px)" % [app_ref._loading_progress.get_phase(), ph, app_ref._hud.get_intro_bar().custom_minimum_size.x, app_ref._hud.get_intro_bar_bg().size.x])
+					"intro bar shows the overall loading progress (phase %d at %.2f, %.0f of %.0f px)" % [app_ref._loading_progress.get_phase(), ph, app_ref._hud.get_intro_bar().custom_minimum_size.x, app_ref._hud.get_intro_bar_bg().size.x])
 			check(app_ref._intro_zoom.is_playing(), "IntroZoom.is_playing() matches _intro_playing")
 			check(
 				app_ref._intro_camera != null and app_ref._intro_camera.current,

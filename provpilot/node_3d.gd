@@ -584,8 +584,8 @@ func _start_intro_zoom() -> bool:
 	_intro_playing = true
 	active_camera = _intro_camera
 	_hud.show_intro_hud(true)
-	_hud.reset_intro_progress()
-	_hud.set_intro_status(_loading_progress.get_status_text() if _fly_loading else "Loading scenery")
+	_hud.set_intro_bar(0.0)
+	_hud.set_intro_status("Loading scenery")
 	return true
 
 
@@ -593,7 +593,7 @@ func _start_intro_zoom() -> bool:
 ## when the module reports the handoff to the orbit camera.
 func _advance_intro(delta: float) -> void:
 	var d: float = _intro_camera.global_position.distance_to(_ac.global_position) if is_instance_valid(_intro_camera) else NAN
-	_hud.update_intro(d, _world.pending_count(), _fly_loading)
+	_hud.update_intro(d)
 	if _intro_zoom.update(delta) == IntroZoom.STATUS_FINISHED:
 		_intro_playing = false
 		camera_mode = CameraMode.ORBIT
@@ -635,9 +635,10 @@ func _update_loading_progress() -> void:
 		_loading_screen.set_progress(progress)
 		_loading_screen.set_status(_loading_progress.get_status_text())
 	if _intro_playing:
-		# one bar per loading phase (scenery tiles, flight model, stabilizing)
+		# one bar for the whole wait (scenery tiles, flight model, stabilizing):
+		# it never goes back and is full when the simulation runs
 		_hud.set_intro_status(_loading_progress.get_status_text())
-		_hud.set_intro_bar(_loading_progress.get_phase_progress())
+		_hud.set_intro_bar(_loading_progress.get_overall_progress())
 	if not _loading_progress.is_complete():
 		return
 	# The simulation runs; the intro zoom may now hand over to the spot view.
@@ -645,8 +646,8 @@ func _update_loading_progress() -> void:
 	if _loading_screen:
 		_loading_screen.hide_loading()
 	_intro_zoom.set_hold_at_end(false)
-	_hud.set_intro_status("Loading scenery")
-	_hud.reset_intro_progress()   # the tile bar starts over for the last phase
+	_hud.set_intro_status("Ready")
+	_hud.set_intro_bar(1.0)
 	print("Fly loading complete - simulation active")
 
 

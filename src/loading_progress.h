@@ -48,6 +48,9 @@ namespace jsbgodot
         // and caps at 0.95.
         double get_phase_progress() const;
         int get_phase() const;   // PHASE_*
+        // The whole wait as one monotonic value: scenery 0-0.6, flight model
+        // 0.6-0.85, stabilizing 0.85-1; 1 exactly when complete.
+        double get_overall_progress() const;
         enum Phase { PHASE_SCENERY = 0, PHASE_FDM_INIT = 1, PHASE_STABILIZE = 2, PHASE_READY = 3 };
 
         // Config setters (defaults = historical GDScript constants). GDScript pushes
@@ -72,6 +75,7 @@ namespace jsbgodot
         // Cached per-frame outputs
         double _progress = 0.0;
         double _phase_progress = 0.0;
+        double _overall = 0.0;
         int _phase = PHASE_SCENERY;
         double _phase_start_msec = 0.0;
         String _status_text;

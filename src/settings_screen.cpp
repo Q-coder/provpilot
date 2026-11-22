@@ -6,6 +6,7 @@
 #include "scenery_downloader_panel.h"
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/button.hpp>
 #include <godot_cpp/classes/check_box.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
@@ -595,8 +596,11 @@ void SettingsScreen::_refresh_scenery_table()
         row->add_child(name_lbl);
 
         String path = String(area.get("path", ""));
-        String assets = String(", ").join(store->detect_assets(path));
-        Label *assets_lbl = _make_label(assets, FONT_SM, Color(0.55, 0.78, 0.55), COL_ASSETS_W);
+        // A folder that is gone (moved, renamed, volume not mounted) says so in
+        // red: an enabled area without data otherwise looks like any other row.
+        const bool missing = !DirAccess::dir_exists_absolute(path);
+        String assets = missing ? String("folder missing") : String(", ").join(store->detect_assets(path));
+        Label *assets_lbl = _make_label(assets, FONT_SM, missing ? Color(0.95, 0.45, 0.4) : Color(0.55, 0.78, 0.55), COL_ASSETS_W);
         assets_lbl->set_tooltip_text(assets);
         assets_lbl->set_clip_text(true);
         assets_lbl->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);

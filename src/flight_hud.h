@@ -80,13 +80,9 @@ namespace jsbgodot
         bool is_intro_hud_visible() const;
         void set_intro_status(const String &text);
         void set_intro_bar(double frac);
-        // Restart the tile-progress bar (a new loading phase / a new intro).
-        void reset_intro_progress();
-        // Per frame while the intro plays: the distance readout and, unless
-        // the destination is still loading (the bar then shows the loading
-        // phases), the monotonic tile-progress bar from the streamer's
-        // pending count (-1 = unknown).
-        void update_intro(double distance_m, int pending_count, bool loading);
+        // Per frame while the intro plays: the distance readout. The bar and
+        // the status belong to the caller (the loading progress).
+        void update_intro(double distance_m);
         CanvasLayer *get_intro_hud() const;
         Label *get_intro_dist_label() const;
         Label *get_intro_status_label() const;
@@ -137,9 +133,6 @@ namespace jsbgodot
         Label *intro_status_label = nullptr;
         ColorRect *intro_bar_bg = nullptr;
         ColorRect *intro_bar = nullptr;
-        int intro_pending_prev = -1; // pending count last frame (-1 = none yet)
-        int intro_done = 0;          // completed loads since the intro started
-        double intro_shown = 0.0;    // displayed bar fraction (monotonic)
 
         void build_overlays();
         void build_intro_hud();
