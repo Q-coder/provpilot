@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/tab_container.hpp>
+#include <godot_cpp/classes/tree.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -80,9 +81,10 @@ namespace jsbgodot
         void _on_move_selected_up();
         void _on_move_selected_down();
         void _on_remove_selected();
-        void _on_area_toggled(bool enabled, int idx);
-        void _on_area_priority_changed(double value, int idx);
-        void _on_area_row_gui_input(const Ref<InputEvent> &event, int idx);
+        Tree *get_scenery_table() const;   // tests
+        void _on_area_item_selected();
+        void _on_area_item_edited();
+        void _on_area_button_clicked(Object *item, int column, int id, int mouse_button);
         // Weather-layer table actions.
         void _on_weather_add_layer();
         void _on_live_weather_toggled(bool pressed);
@@ -139,7 +141,7 @@ namespace jsbgodot
 
         Ref<SettingsStore> store;
         TabContainer *tabs = nullptr;
-        VBoxContainer *scenery_table = nullptr;
+        Tree *scenery_table = nullptr;   // the library as a table, rows in priority order
         VBoxContainer *weather_table = nullptr;
         // Per-layer controls in table order (rebuilt by _refresh_weather_table).
         struct WeatherRow
@@ -168,6 +170,7 @@ namespace jsbgodot
         Node *downloader_panel = nullptr;
         Node *area_dialog = nullptr;    // live "Add Area..." FileDialog, if any
         int selected_area_idx = -1;
+        Ref<ImageTexture> area_up_tex, area_down_tex;   // row move arrows (members: no static godot types)
         // True while refresh() pushes values into controls, so programmatic
         // slider changes don't trip user-interaction side effects.
         bool applying_ui = false;

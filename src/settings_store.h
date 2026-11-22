@@ -69,6 +69,11 @@ namespace jsbgodot
         bool remove_scenery_area(int idx);
         // Swap two rows and renumber priorities to list order.
         bool swap_scenery_priority(int a_idx, int b_idx);
+        // Move one area to another list position; the others shift, and the
+        // priorities are renumbered 1..N in list order.
+        bool move_scenery_area(int from_idx, int to_idx);
+        // Sort the list by priority (stable) and renumber it 1..N.
+        void normalize_scenery_areas();
         void set_area_enabled(int idx, bool enabled);
         void set_area_priority(int idx, int priority);
         void add_scan_root(const String &path);

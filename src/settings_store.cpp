@@ -64,6 +64,8 @@ void SettingsStore::_bind_methods()
     ClassDB::bind_method(D_METHOD("add_scenery_area", "path"), &SettingsStore::add_scenery_area);
     ClassDB::bind_method(D_METHOD("remove_scenery_area", "idx"), &SettingsStore::remove_scenery_area);
     ClassDB::bind_method(D_METHOD("swap_scenery_priority", "a_idx", "b_idx"), &SettingsStore::swap_scenery_priority);
+    ClassDB::bind_method(D_METHOD("move_scenery_area", "from_idx", "to_idx"), &SettingsStore::move_scenery_area);
+    ClassDB::bind_method(D_METHOD("normalize_scenery_areas"), &SettingsStore::normalize_scenery_areas);
     ClassDB::bind_method(D_METHOD("set_area_enabled", "idx", "enabled"), &SettingsStore::set_area_enabled);
     ClassDB::bind_method(D_METHOD("set_area_priority", "idx", "priority"), &SettingsStore::set_area_priority);
     ClassDB::bind_method(D_METHOD("add_scan_root", "path"), &SettingsStore::add_scan_root);
@@ -376,6 +378,7 @@ void SettingsStore::load()
         add_scan_root(portable_root);
         scan_scenery();
     }
+    normalize_scenery_areas();
 }
 
 // Scan roots are always re-seeded from InstallRoot — even if a stale saved
@@ -458,6 +461,49 @@ void SettingsStore::set_scenery_areas(const Array &areas)
 static bool _priority_less(const Dictionary &a, const Dictionary &b)
 {
     return int(a.get("priority", 999)) < int(b.get("priority", 999));
+}
+
+// The library invariant: the list is in priority order and the priorities are
+// 1..N. Older configs carry duplicate and sparse numbers in list order of
+// discovery; a stable sort keeps their relative order.
+void SettingsStore::normalize_scenery_areas()
+{
+    Array areas = get_scenery_areas();
+    std::vector<Dictionary> sorted;
+    sorted.reserve(areas.size());
+    for (int i = 0; i < areas.size(); i++)
+    {
+        sorted.push_back(areas[i]);
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), _priority_less);
+    Array result;
+    int n = 1;
+    for (Dictionary &a : sorted)
+    {
+        a["priority"] = n++;
+        result.append(a);
+    }
+    settings["scenery_areas"] = result;
+}
+
+bool SettingsStore::move_scenery_area(int from_idx, int to_idx)
+{
+    normalize_scenery_areas();
+    Array areas = get_scenery_areas().duplicate();
+    if (from_idx < 0 || from_idx >= areas.size() || to_idx < 0 || to_idx >= areas.size() || from_idx == to_idx)
+    {
+        return false;
+    }
+    Variant moved = areas[from_idx];
+    areas.remove_at(from_idx);
+    areas.insert(to_idx, moved);
+    for (int i = 0; i < areas.size(); i++)
+    {
+        Dictionary a = areas[i];
+        a["priority"] = i + 1;
+    }
+    settings["scenery_areas"] = areas;
+    return true;
 }
 
 Array SettingsStore::get_enabled_scenery_areas() const
@@ -671,6 +717,7 @@ int SettingsStore::scan_scenery()
         result.append(a);
     }
     settings["scenery_areas"] = result;
+    normalize_scenery_areas();
     UtilityFunctions::print(vformat("Scenery scan: %d new area(s) added (%d total)", added, result.size()));
     return added;
 }
@@ -742,6 +789,7 @@ int SettingsStore::add_scenery_area(const String &path)
         }
     }
     settings["scenery_areas"] = areas;
+    normalize_scenery_areas();
     return added;
 }
 
@@ -754,27 +802,13 @@ bool SettingsStore::remove_scenery_area(int idx)
     }
     areas.remove_at(idx);
     settings["scenery_areas"] = areas;
+    normalize_scenery_areas();
     return true;
 }
 
 bool SettingsStore::swap_scenery_priority(int a_idx, int b_idx)
 {
-    Array areas = get_scenery_areas().duplicate();
-    if (a_idx < 0 || a_idx >= areas.size() || b_idx < 0 || b_idx >= areas.size())
-    {
-        return false;
-    }
-    Variant tmp = areas[a_idx];
-    areas[a_idx] = areas[b_idx];
-    areas[b_idx] = tmp;
-    // Renumber priorities to match list order.
-    for (int i = 0; i < areas.size(); i++)
-    {
-        Dictionary a = areas[i];
-        a["priority"] = i + 1;
-    }
-    settings["scenery_areas"] = areas;
-    return true;
+    return move_scenery_area(a_idx, b_idx);
 }
 
 void SettingsStore::set_area_enabled(int idx, bool enabled)

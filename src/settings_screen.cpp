@@ -27,6 +27,9 @@
 #include <godot_cpp/classes/style_box_empty.hpp>
 #include <godot_cpp/classes/style_box_flat.hpp>
 #include <godot_cpp/classes/text_server.hpp>
+#include <godot_cpp/classes/tree.hpp>
+#include <godot_cpp/classes/tree_item.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -75,9 +78,10 @@ void SettingsScreen::_bind_methods()
     ClassDB::bind_method(D_METHOD("_on_move_selected_up"), &SettingsScreen::_on_move_selected_up);
     ClassDB::bind_method(D_METHOD("_on_move_selected_down"), &SettingsScreen::_on_move_selected_down);
     ClassDB::bind_method(D_METHOD("_on_remove_selected"), &SettingsScreen::_on_remove_selected);
-    ClassDB::bind_method(D_METHOD("_on_area_toggled", "enabled", "idx"), &SettingsScreen::_on_area_toggled);
-    ClassDB::bind_method(D_METHOD("_on_area_priority_changed", "value", "idx"), &SettingsScreen::_on_area_priority_changed);
-    ClassDB::bind_method(D_METHOD("_on_area_row_gui_input", "event", "idx"), &SettingsScreen::_on_area_row_gui_input);
+    ClassDB::bind_method(D_METHOD("_on_area_item_selected"), &SettingsScreen::_on_area_item_selected);
+    ClassDB::bind_method(D_METHOD("_on_area_item_edited"), &SettingsScreen::_on_area_item_edited);
+    ClassDB::bind_method(D_METHOD("_on_area_button_clicked", "item", "column", "id", "mouse_button"), &SettingsScreen::_on_area_button_clicked);
+    ClassDB::bind_method(D_METHOD("get_scenery_table"), &SettingsScreen::get_scenery_table);
     ClassDB::bind_method(D_METHOD("_on_weather_add_layer"), &SettingsScreen::_on_weather_add_layer);
     ClassDB::bind_method(D_METHOD("_on_live_weather_toggled", "pressed"), &SettingsScreen::_on_live_weather_toggled);
     ClassDB::bind_method(D_METHOD("_on_weather_profile_selected", "idx"), &SettingsScreen::_on_weather_profile_selected);
@@ -478,40 +482,93 @@ Node *SettingsScreen::_instantiate_script(const String &res_path)
 
 // ── Tab: Scenery (FSX-style library) ────────────────────────────────────────
 
-// Column widths shared by the header row and the data rows so they line up
-// (the Pri column matches the SpinBox's rendered width).
-static constexpr int COL_ON_W = 50;
-static constexpr int COL_PRI_W = 84;
-static constexpr int COL_NAME_W = 300;
-static constexpr int COL_ASSETS_W = 560;
+// The library is a Tree used as a table: one row per area, in priority order
+// (row 1 is checked first). Columns: priority + move arrows, On, Name, Assets,
+// Path.
+enum { AREA_COL_PRI = 0, AREA_COL_ON, AREA_COL_NAME, AREA_COL_ASSETS, AREA_COL_PATH, AREA_COL_COUNT };
+enum { AREA_BTN_UP = 0, AREA_BTN_DOWN = 1 };
+
+// A small triangle for the row's move buttons (the export has no icon theme).
+static Ref<ImageTexture> _arrow_texture(bool up)
+{
+    const int n = 22;
+    Ref<Image> img = Image::create(n, n, false, Image::FORMAT_RGBA8);
+    img->fill(Color(0, 0, 0, 0));
+    for (int y = 5; y < n - 5; y++)
+    {
+        const int row = up ? y - 5 : (n - 6) - y; // 0 at the tip
+        const int half = row * (n / 2 - 2) / (n - 11);
+        for (int x = n / 2 - 1 - half; x <= n / 2 + half; x++)
+        {
+            img->set_pixel(x, y, Color(0.8, 0.88, 0.95));
+        }
+    }
+    return ImageTexture::create_from_image(img);
+}
+
+// The On cell's box: the default theme's unchecked box is nearly invisible on
+// the dark panel.
+static Ref<ImageTexture> _check_texture(bool checked)
+{
+    const int n = 22;
+    Ref<Image> img = Image::create(n, n, false, Image::FORMAT_RGBA8);
+    img->fill(Color(0, 0, 0, 0));
+    const Color edge(0.7, 0.78, 0.86);
+    const Color fill(0.3, 0.6, 0.95);
+    for (int y = 2; y < n - 2; y++)
+    {
+        for (int x = 2; x < n - 2; x++)
+        {
+            const bool border = x < 4 || y < 4 || x >= n - 4 || y >= n - 4;
+            const bool inner = x >= 6 && y >= 6 && x < n - 6 && y < n - 6;
+            if (border)
+            {
+                img->set_pixel(x, y, edge);
+            }
+            else if (checked && inner)
+            {
+                img->set_pixel(x, y, fill);
+            }
+        }
+    }
+    return ImageTexture::create_from_image(img);
+}
 
 void SettingsScreen::_build_scenery_tab()
 {
     VBoxContainer *content = _add_tab("Scenery");
     _add_section_header(content, "Scenery Library");
-    _add_hint(content, "Available scenery areas. Lower priority = checked first (1 = highest). Disabled areas are skipped. Multiple enabled areas with the same asset type act as fallbacks (e.g. BW orthophotos fill SWISSIMAGE white pixels at the CH/DE border). Click a row to select it.");
+    _add_hint(content, "Scenery areas in priority order: the top row is checked first. Move a row with its arrows or with Move Up / Move Down. Unchecked areas are skipped. Several enabled areas with the same asset type act as fallbacks (e.g. BW orthophotos fill SWISSIMAGE white pixels at the CH/DE border).");
 
-    ScrollContainer *table_scroll = memnew(ScrollContainer);
-    table_scroll->set_custom_minimum_size(Vector2(0, 200));
-    table_scroll->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-    table_scroll->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
-    content->add_child(table_scroll);
-
-    scenery_table = memnew(VBoxContainer);
+    scenery_table = memnew(Tree);
+    scenery_table->set_columns(AREA_COL_COUNT);
+    scenery_table->set_column_titles_visible(true);
+    scenery_table->set_hide_root(true);
+    scenery_table->set_select_mode(Tree::SELECT_ROW);
+    static const char *const titles[AREA_COL_COUNT] = {"Priority", "On", "Name", "Assets", "Path"};
+    static const int widths[AREA_COL_COUNT] = {130, 60, 320, 480, 300};
+    for (int c = 0; c < AREA_COL_COUNT; c++)
+    {
+        scenery_table->set_column_title(c, titles[c]);
+        scenery_table->set_column_title_alignment(c, HORIZONTAL_ALIGNMENT_LEFT);
+        scenery_table->set_column_custom_minimum_width(c, widths[c]);
+        scenery_table->set_column_expand(c, c >= AREA_COL_NAME);
+        scenery_table->set_column_clip_content(c, true);
+    }
+    scenery_table->set_column_expand_ratio(AREA_COL_NAME, 2);
+    scenery_table->set_column_expand_ratio(AREA_COL_ASSETS, 3);
+    scenery_table->set_column_expand_ratio(AREA_COL_PATH, 4);
+    scenery_table->add_theme_font_size_override("font_size", FONT_SM);
+    scenery_table->add_theme_font_size_override("title_button_font_size", FONT_SM);
+    scenery_table->add_theme_icon_override("checked", _check_texture(true));
+    scenery_table->add_theme_icon_override("unchecked", _check_texture(false));
+    scenery_table->set_custom_minimum_size(Vector2(0, 200));
+    scenery_table->set_v_size_flags(Control::SIZE_EXPAND_FILL);
     scenery_table->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-    scenery_table->add_theme_constant_override("separation", 2);
-    table_scroll->add_child(scenery_table);
-
-    // Header row + separator stay at indices 0/1; data rows follow.
-    HBoxContainer *header = memnew(HBoxContainer);
-    header->add_theme_constant_override("separation", 8);
-    header->add_child(_make_label("On", FONT_SM, LABEL_COLOR, COL_ON_W));
-    header->add_child(_make_label("Pri", FONT_SM, LABEL_COLOR, COL_PRI_W));
-    header->add_child(_make_label("Name", FONT_SM, LABEL_COLOR, COL_NAME_W));
-    header->add_child(_make_label("Assets", FONT_SM, LABEL_COLOR, COL_ASSETS_W));
-    header->add_child(_make_label("Path", FONT_SM, LABEL_COLOR, 0));
-    scenery_table->add_child(header);
-    scenery_table->add_child(memnew(HSeparator));
+    scenery_table->connect("item_selected", Callable(this, "_on_area_item_selected"));
+    scenery_table->connect("item_edited", Callable(this, "_on_area_item_edited"));
+    scenery_table->connect("button_clicked", Callable(this, "_on_area_button_clicked"));
+    content->add_child(scenery_table);
 
     HBoxContainer *btn_row = memnew(HBoxContainer);
     btn_row->add_theme_constant_override("separation", 12);
@@ -532,98 +589,55 @@ void SettingsScreen::_refresh_scenery_table()
     {
         return;
     }
-    // Drop existing data rows (keep header at 0 + separator at 1).
-    for (int i = scenery_table->get_child_count() - 1; i >= 2; i--)
+    if (area_up_tex.is_null())
     {
-        Node *child = scenery_table->get_child(i);
-        scenery_table->remove_child(child);
-        child->queue_free();
+        area_up_tex = _arrow_texture(true);
+        area_down_tex = _arrow_texture(false);
     }
-
-    Array areas = store->get_scenery_areas();
+    // The rows follow the priorities: a list from an older config (duplicate
+    // numbers, discovery order) is sorted and renumbered 1..N here.
+    store->normalize_scenery_areas();
+    scenery_table->clear();
+    TreeItem *root = scenery_table->create_item();
+    const Array areas = store->get_scenery_areas();
+    if (selected_area_idx >= areas.size())
+    {
+        selected_area_idx = -1;
+    }
     for (int i = 0; i < areas.size(); i++)
     {
-        Dictionary area = areas[i];
-        const bool selected = i == selected_area_idx;
-
-        // Row background doubles as the click-to-select target; labels
-        // ignore the mouse so clicks fall through to it.
-        PanelContainer *row_panel = memnew(PanelContainer);
-        row_panel->set_mouse_filter(Control::MOUSE_FILTER_STOP);
-        if (selected)
-        {
-            Ref<StyleBoxFlat> sel;
-            sel.instantiate();
-            sel->set_bg_color(Color(SECTION_COLOR.r, SECTION_COLOR.g, SECTION_COLOR.b, 0.25));
-            sel->set_corner_radius_all(4);
-            row_panel->add_theme_stylebox_override("panel", sel);
-        }
-        else
-        {
-            Ref<StyleBoxEmpty> none;
-            none.instantiate();
-            row_panel->add_theme_stylebox_override("panel", none);
-        }
-        row_panel->connect("gui_input", Callable(this, "_on_area_row_gui_input").bind(i));
-
-        HBoxContainer *row = memnew(HBoxContainer);
-        row->add_theme_constant_override("separation", 8);
-        row_panel->add_child(row);
-
-        CheckBox *cb = memnew(CheckBox);
-        cb->set_pressed(bool(area.get("enabled", true)));
-        cb->set_custom_minimum_size(Vector2(COL_ON_W, 28));
-        cb->connect("toggled", Callable(this, "_on_area_toggled").bind(i));
-        row->add_child(cb);
-
-        SpinBox *pri = memnew(SpinBox);
-        pri->set_min(1);
-        pri->set_max(999);
-        pri->set_step(1);
-        pri->set_value(int(area.get("priority", i + 1)));
-        pri->set_custom_minimum_size(Vector2(COL_PRI_W, 28));
-        pri->connect("value_changed", Callable(this, "_on_area_priority_changed").bind(i));
-        row->add_child(pri);
-
-        // Fixed-width, clipped columns keep rows aligned with the header; the
-        // full text stays available in the tooltip.
-        String name = String(area.get("name", "?"));
-        Label *name_lbl = _make_label(name, FONT_SM, Color(1, 1, 1), COL_NAME_W);
-        name_lbl->set_tooltip_text(name);
-        name_lbl->set_clip_text(true);
-        name_lbl->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
-        name_lbl->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-        row->add_child(name_lbl);
-
-        String path = String(area.get("path", ""));
+        const Dictionary area = areas[i];
+        const bool enabled = bool(area.get("enabled", true));
+        const String name = String(area.get("name", "?"));
+        const String path = String(area.get("path", ""));
         // A folder that is gone (moved, renamed, volume not mounted) says so in
         // red: an enabled area without data otherwise looks like any other row.
         const bool missing = !DirAccess::dir_exists_absolute(path);
-        String assets = missing ? String("folder missing") : String(", ").join(store->detect_assets(path));
-        Label *assets_lbl = _make_label(assets, FONT_SM, missing ? Color(0.95, 0.45, 0.4) : Color(0.55, 0.78, 0.55), COL_ASSETS_W);
-        assets_lbl->set_tooltip_text(assets);
-        assets_lbl->set_clip_text(true);
-        assets_lbl->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
-        assets_lbl->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-        row->add_child(assets_lbl);
+        const String assets = missing ? String("folder missing") : String(", ").join(store->detect_assets(path));
 
+        TreeItem *it = scenery_table->create_item(root);
+        it->set_text(AREA_COL_PRI, String::num_int64(i + 1));
+        it->add_button(AREA_COL_PRI, area_up_tex, AREA_BTN_UP, i == 0, "Move up (higher priority)");
+        it->add_button(AREA_COL_PRI, area_down_tex, AREA_BTN_DOWN, i == areas.size() - 1, "Move down (lower priority)");
+        it->set_cell_mode(AREA_COL_ON, TreeItem::CELL_MODE_CHECK);
+        it->set_editable(AREA_COL_ON, true);
+        it->set_checked(AREA_COL_ON, enabled);
+        it->set_text(AREA_COL_NAME, name);
+        it->set_tooltip_text(AREA_COL_NAME, name);
+        it->set_custom_color(AREA_COL_NAME, enabled ? Color(1, 1, 1) : Color(0.55, 0.55, 0.55));
+        it->set_text(AREA_COL_ASSETS, assets);
+        it->set_tooltip_text(AREA_COL_ASSETS, assets);
+        it->set_custom_color(AREA_COL_ASSETS, missing ? Color(0.95, 0.45, 0.4) : (enabled ? Color(0.55, 0.78, 0.55) : Color(0.4, 0.5, 0.4)));
         // $HOME collapsed to ~ and middle-elided so the distinguishing tail is
         // always visible; the full path stays in the tooltip.
-        Label *path_lbl = _make_label(SettingsStore::format_path_for_display(path, 60), FONT_SM, Color(0.55, 0.55, 0.55), 200);
-        path_lbl->set_tooltip_text(path);
-        path_lbl->set_clip_text(true);
-        path_lbl->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
-        path_lbl->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-        // Labels ignore the mouse by default, which would also swallow the
-        // tooltip; PASS keeps both the tooltip and the row click.
-        path_lbl->set_mouse_filter(Control::MOUSE_FILTER_PASS);
-        row->add_child(path_lbl);
-
-        if (selected)
+        it->set_text(AREA_COL_PATH, SettingsStore::format_path_for_display(path, 60));
+        it->set_tooltip_text(AREA_COL_PATH, path);
+        it->set_custom_color(AREA_COL_PATH, Color(0.55, 0.55, 0.55));
+        if (i == selected_area_idx)
         {
-            row->add_child(_make_label(String::utf8("●"), FONT_SM, SECTION_COLOR, 20));
+            it->select(AREA_COL_NAME);
+            scenery_table->scroll_to_item(it);
         }
-        scenery_table->add_child(row_panel);
     }
 }
 
@@ -633,24 +647,41 @@ void SettingsScreen::_select_area(int idx)
     _refresh_scenery_table();
 }
 
-void SettingsScreen::_on_area_row_gui_input(const Ref<InputEvent> &event, int idx)
+void SettingsScreen::_on_area_item_selected()
 {
-    Ref<InputEventMouseButton> mb = event;
-    if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MOUSE_BUTTON_LEFT)
+    TreeItem *it = scenery_table != nullptr ? scenery_table->get_selected() : nullptr;
+    selected_area_idx = it != nullptr ? it->get_index() : -1;
+}
+
+void SettingsScreen::_on_area_item_edited()
+{
+    TreeItem *it = scenery_table != nullptr ? scenery_table->get_edited() : nullptr;
+    if (it == nullptr || scenery_table->get_edited_column() != AREA_COL_ON)
     {
-        _select_area(idx);
+        return;
+    }
+    store->set_area_enabled(it->get_index(), it->is_checked(AREA_COL_ON));
+    // rebuilt after the Tree has finished handling the click (dimmed texts)
+    callable_mp(this, &SettingsScreen::_refresh_scenery_table).call_deferred();
+}
+
+void SettingsScreen::_on_area_button_clicked(Object *item, int column, int id, int mouse_button)
+{
+    TreeItem *it = Object::cast_to<TreeItem>(item);
+    if (it == nullptr || mouse_button != MOUSE_BUTTON_LEFT)
+    {
+        return;
+    }
+    const int idx = it->get_index();
+    const int to = id == AREA_BTN_UP ? idx - 1 : idx + 1;
+    if (store->move_scenery_area(idx, to))
+    {
+        selected_area_idx = to;
+        callable_mp(this, &SettingsScreen::_refresh_scenery_table).call_deferred();
     }
 }
 
-void SettingsScreen::_on_area_toggled(bool enabled, int idx)
-{
-    store->set_area_enabled(idx, enabled);
-}
-
-void SettingsScreen::_on_area_priority_changed(double value, int idx)
-{
-    store->set_area_priority(idx, int(value));
-}
+Tree *SettingsScreen::get_scenery_table() const { return scenery_table; }
 
 void SettingsScreen::_on_scan_scenery()
 {
