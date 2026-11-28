@@ -162,6 +162,9 @@ void JSBGodot::_bind_methods()
     ClassDB::bind_method(D_METHOD("set_terrain_elevation", "elevation_m"), &JSBGodot::set_terrain_elevation);
     ClassDB::bind_method(D_METHOD("set_ground_query", "query"), &JSBGodot::set_ground_query);
     ClassDB::bind_method(D_METHOD("limit_climb_speed", "max_up_mps"), &JSBGodot::limit_climb_speed);
+    ClassDB::bind_method(D_METHOD("is_diverged"), &JSBGodot::is_diverged);
+    ClassDB::bind_method(D_METHOD("debug_force_divergence"), &JSBGodot::debug_force_divergence);
+    ADD_SIGNAL(MethodInfo("fdm_diverged", PropertyInfo(Variant::FLOAT, "lat_deg"), PropertyInfo(Variant::FLOAT, "lon_deg"), PropertyInfo(Variant::FLOAT, "heading_deg")));
     ClassDB::bind_method(D_METHOD("set_nose_steer_range", "limited_deg", "full_deg"), &JSBGodot::set_nose_steer_range);
     ClassDB::bind_method(D_METHOD("set_nose_steer_full", "full"), &JSBGodot::set_nose_steer_full);
     ClassDB::bind_method(D_METHOD("get_nose_steer_full"), &JSBGodot::get_nose_steer_full);
@@ -1554,7 +1557,7 @@ void JSBGodot::_physics_process(const real_t delta)
     if (!Engine::get_singleton()->is_editor_hint())
     {
         // Don't run physics until initialize_at_terrain() has been called
-        if (!jsbsim_initialized) {
+        if (!jsbsim_initialized || fdm_diverged) {
             return;
         }
         
@@ -1604,9 +1607,56 @@ void JSBGodot::_physics_process(const real_t delta)
         for (int i = 0; i < steps; i++)
         {
             FDMExec->Run();
+            if (!fdm_state_sane())
+            {
+                // The outputs of the last good tick stay on the node: no NaN
+                // transform, no garbage on the HUD. The owner recovers.
+                fdm_diverged = true;
+                model_tainted = true;
+                force_divergence = false;
+                UtilityFunctions::push_warning("JSBSim diverged (state not finite or out of any aircraft's range): stepping stopped at lat=",
+                    good_lat_deg, " lon=", good_lon_deg);
+                call_deferred("emit_signal", "fdm_diverged", good_lat_deg, good_lon_deg, good_heading_deg);
+                return;
+            }
+        }
+        {
+            const auto prop = FDMExec->GetPropagate();
+            good_lat_deg = prop->GetGeodLatitudeDeg();
+            good_lon_deg = prop->GetLongitudeDeg();
+            good_heading_deg = Math::rad_to_deg(prop->GetEuler(3));
         }
         copy_outputs_from_JSBSim();
     }
+}
+
+// Finite, and within what an aircraft can do: 6000 ft/s is beyond Mach 5, and
+// 30 rad/s is nearly five turns a second. A tumble on the ground that the
+// contact springs feed passes these a few steps before the state turns to NaN.
+bool JSBGodot::fdm_state_sane() const
+{
+    if (force_divergence)
+    {
+        return false;
+    }
+    const auto prop = FDMExec->GetPropagate();
+    const JSBSim::FGColumnVector3 &uvw = prop->GetUVW();
+    const JSBSim::FGColumnVector3 &pqr = prop->GetPQR();
+    const double h_ft = prop->GetAltitudeASL();
+    const double lat = prop->GetGeodLatitudeDeg();
+    const double lon = prop->GetLongitudeDeg();
+    for (int i = 1; i <= 3; i++)
+    {
+        if (!std::isfinite(uvw(i)) || !std::isfinite(pqr(i)) || !std::isfinite(prop->GetEuler(i)))
+        {
+            return false;
+        }
+    }
+    if (!std::isfinite(h_ft) || !std::isfinite(lat) || !std::isfinite(lon))
+    {
+        return false;
+    }
+    return uvw.Magnitude() < 6000.0 && pqr.Magnitude() < 30.0 && h_ft > -5000.0 && h_ft < 400000.0;
 }
 
 void JSBGodot::_ready()
@@ -1659,7 +1709,7 @@ bool JSBGodot::load_aircraft(const String &aircraft_id, const String &jsbsim_mod
     // LoadModel on an FDM that has already been initialised and stepped
     // leaves it in an inconsistent state and crashes on the next
     // initialize_at_terrain() call.
-    if (!loaded_jsbsim_model.empty() && loaded_jsbsim_model == model_name)
+    if (!loaded_jsbsim_model.empty() && loaded_jsbsim_model == model_name && !model_tainted)
     {
         UtilityFunctions::print("JSBSim model '", jsbsim_model, "' already loaded — skipping reload.");
         return true;
@@ -1772,6 +1822,8 @@ bool JSBGodot::load_aircraft(const String &aircraft_id, const String &jsbsim_mod
     {
         UtilityFunctions::print("JSBSim model '", jsbsim_model, "' loaded successfully.");
         loaded_jsbsim_model = model_name;
+        model_tainted = false;
+        fdm_diverged = false;
         install_ground_callback();
         // When switching airframes after the initial _ready() load, re-seed
         // the initial conditions so the FDM is in a valid state before the

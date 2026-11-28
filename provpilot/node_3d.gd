@@ -59,6 +59,8 @@ var _welcome_scenery_sig := ""       # installed packs + scenery areas the welco
 var _fullscreen_applied := false      # the "fullscreen" setting the window was last set from
 var _crash := CrashMonitor.new()      # docs/CRASH_DETECTION.md
 var _crash_reason := ""               # set while the crash message is up
+var _diverged_at: Array = []          # [lat, lon, heading] of a diverged flight model awaiting recovery
+var _recover_on_ground := false       # the next Fly! is a recovery: on the ground, at rest
 var _last_flight: Array = []          # [aircraft id, E, N, heading] of the running flight
 var _crash_dialog: Control = null
 var _crash_reason_label: Label = null
@@ -130,6 +132,7 @@ func _ready() -> void:
 	add_child(_loading_screen)
 
 	jsb_node = $AC/JSBGodot
+	jsb_node.fdm_diverged.connect(_on_fdm_diverged)
 	camera1 = $AC/Camera1
 	camera2 = $AC/Camera2
 	active_camera = camera1
@@ -696,6 +699,11 @@ func _on_welcome_flight_requested(aircraft_id: String, swiss_e: float, swiss_n: 
 	var agl_ft: float = AircraftSettingsPanel.start_agl_ft(_settings, cfg, aircraft_id)
 	var speed_kt: float = AircraftSettingsPanel.start_speed_kt(_settings, cfg, aircraft_id)
 	var start_hdg: float = AircraftSettingsPanel.start_heading_deg(_settings, aircraft_id)
+	if _recover_on_ground:
+		_recover_on_ground = false
+		agl_ft = 0.0
+		speed_kt = 0.0
+		start_hdg = NAN
 	_spawn.set_start(agl_ft * 0.3048, speed_kt, start_hdg)
 	if agl_ft > 0.0 and speed_kt > 0.0:
 		print("Start: %s airborne %.0f ft above the ground at %.0f kt%s" % [aircraft_id, agl_ft, speed_kt, "" if is_nan(start_hdg) else ", heading %.0f" % start_hdg])
@@ -1068,6 +1076,10 @@ func _update_crash(delta: float) -> void:
 	if not bool(_settings.get_setting("crash_detection")):
 		_crash.reset()
 		return
+	_show_crash(reason)
+
+
+func _show_crash(reason: String) -> void:
 	_flight_log.note_crash(reason)
 	_crash_reason = reason
 	_freeze_flight(true)
@@ -1076,6 +1088,32 @@ func _update_crash(delta: float) -> void:
 	_crash_reason_label.text = reason
 	_crash_dialog.visible = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+## The flight model left anything an aircraft can do (a tumble on the ground
+## that the contact springs feed until the numbers overflow). JSBGodot has
+## stopped stepping and kept the last good pose. With crash detection on this
+## is a crash like any other (Restart, or Resume = set down at the spot); with
+## it off the aircraft is set down at the spot right away. Either way the
+## flight model is rebuilt from scratch: nothing of the diverged state stays.
+func _on_fdm_diverged(lat_deg: float, lon_deg: float, heading_deg: float) -> void:
+	_diverged_at = [lat_deg, lon_deg, heading_deg]
+	print("Flight model diverged at %.5f %.5f (detection %s)" % [lat_deg, lon_deg, "on" if bool(_settings.get_setting("crash_detection")) else "off"])
+	if bool(_settings.get_setting("crash_detection")) and _crash_reason == "" and not _fly_loading:
+		_show_crash("Aircraft destroyed")
+	elif _crash_reason == "":
+		_recover_at_spot()
+
+
+## A fresh flight on the ground where the flight model was last sane.
+func _recover_at_spot() -> void:
+	if _diverged_at.size() != 3 or _last_flight.size() != 4:
+		return
+	var lv: Vector2 = Geo.wgs84_to_lv95(_diverged_at[0], _diverged_at[1])
+	var hdg: float = _diverged_at[2]
+	_diverged_at = []
+	_recover_on_ground = true
+	_on_welcome_flight_requested(_last_flight[0], lv.x, lv.y, hdg)
 
 
 func _build_crash_dialog() -> void:
@@ -1146,6 +1184,9 @@ func _on_crash_restart() -> void:
 
 func _on_crash_resume() -> void:
 	_close_crash_dialog()
+	if jsb_node and jsb_node.is_diverged():
+		_recover_at_spot()   # nothing to resume: the flight model is gone
+		return
 	_crash.reset()   # quiet for a few seconds, then armed again
 
 

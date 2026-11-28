@@ -185,6 +185,14 @@ namespace jsbgodot
         void set_ground_query(const godot::Callable &query);
         // Caps the upward speed (m/s) for this frame: the rebound of a hard touchdown (CrashMonitor).
         void limit_climb_speed(double max_up_mps);
+        // Divergence watchdog. The FDM is checked after every sub-step; a state
+        // that is not finite or beyond anything an aircraft does (contact
+        // springs feeding a tumble on the ground) stops the stepping, keeps the
+        // last good outputs and emits fdm_diverged(lat_deg, lon_deg, heading_deg)
+        // with the last sane position. The model is then tainted: the next
+        // load_aircraft rebuilds the FDM from scratch even for the same model.
+        bool is_diverged() const { return fdm_diverged; }
+        void debug_force_divergence() { force_divergence = true; }   // tests
         
         // Initialise JSBSim resting on the terrain (metres ASL) at the aircraft
         // node's ECEF position with a TRUE compass heading (degrees). Must be
@@ -318,6 +326,11 @@ namespace jsbgodot
         double cached_latitude = 0.0;
         double cached_longitude = 0.0;
         Vector3 cached_godot_position = Vector3(0, 0, 0);
+        bool fdm_state_sane() const;
+        bool fdm_diverged = false;      // stepping stopped until the model is reloaded
+        bool model_tainted = false;     // the loaded FDM holds a diverged state
+        bool force_divergence = false;
+        double good_lat_deg = 0.0, good_lon_deg = 0.0, good_heading_deg = 0.0;   // last sane tick
         bool jsbsim_initialized = false;  // Track if JSBSim has been properly initialized
         double pending_terrain_elevation = 0.0;  // Terrain elevation to use at initialization
         bool has_pending_terrain = false;  // Whether we have a terrain elevation to set

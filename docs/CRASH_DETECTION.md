@@ -49,6 +49,19 @@ upward speed is capped for 1.5 s at 30 % of that sink rate (at least 0.8 m/s;
 `JSBGodot::limit_climb_speed`). Normal landings and touch-and-goes are below
 the threshold and untouched.
 
+## A diverged flight model (always on)
+
+On rare occasions an aircraft tumbling on the ground is fed by the contact
+springs until JSBSim's state overflows (the HUD showed 9223372036854775807
+knots and the sim froze, 2026-11-28). `JSBGodot` checks the state after every
+sub-step: not finite, faster than 6000 ft/s, turning faster than 30 rad/s or
+outside -5000 .. 400000 ft stops the stepping, keeps the last good pose on the
+node and emits `fdm_diverged`. With crash detection on, the dialog comes up
+("Aircraft destroyed"; Resume sets the aircraft down at the spot); with it off
+the aircraft is set down at the spot right away. Both go through a normal
+flight start on a flight model rebuilt from scratch (`model_tainted`).
+Test: `smoke_fdm_divergence`.
+
 Test: `probe_crash -- <id> <dive|g|land|drop> [detection 0|1]`.
 
 ## Open
