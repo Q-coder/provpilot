@@ -19,7 +19,7 @@ void TerrainElevation::_bind_methods()
 	ClassDB::bind_method(D_METHOD("register_nodes", "ac"), &TerrainElevation::register_nodes);
 	ClassDB::bind_method(D_METHOD("start_rebase", "pin_pos"), &TerrainElevation::start_rebase);
 	ClassDB::bind_method(D_METHOD("process_rebase", "jsb", "precise_h", "fallback_h", "scenery_valid", "streamer_busy"), &TerrainElevation::process_rebase);
-	ClassDB::bind_method(D_METHOD("update_terrain_elevation", "jsb", "terrain_height_at_ac", "scenery_valid"), &TerrainElevation::update_terrain_elevation);
+	ClassDB::bind_method(D_METHOD("update_terrain_elevation", "jsb", "terrain_height_at_ac", "scenery_valid", "precise", "streamer_busy"), &TerrainElevation::update_terrain_elevation, DEFVAL(true), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("get_rebase_cooldown"), &TerrainElevation::get_rebase_cooldown);
 	ClassDB::bind_method(D_METHOD("get_rebase_cooldown_frames"), &TerrainElevation::get_rebase_cooldown_frames);
 	ClassDB::bind_method(D_METHOD("get_teleport_pin_pos"), &TerrainElevation::get_teleport_pin_pos);
@@ -44,6 +44,8 @@ void TerrainElevation::start_rebase(const Vector3 &pin_pos)
 {
 	_teleport_pin_pos = pin_pos;
 	_rebase_cooldown = rebase_cooldown_frames;
+	_had_precise = false;   // a new place: nothing to hold
+	_coarse_since_msec = 0;
 }
 
 void TerrainElevation::set_airborne_release(double agl_m, double airspeed_kts, double heading_deg)
@@ -72,6 +74,7 @@ void TerrainElevation::process_rebase(Object *p_jsb, double precise_h, double fa
 	// Countdown expired — terrain should be loaded by now. Use the scenery-stack
 	// query at the pinned position (passed in; NAN when no data there).
 	double h = terrain_height_at_ac;
+	const bool precise = !std::isnan(h);
 	if (std::isnan(h))
 	{
 		// Tile still not loaded — keep pinning and retry next frame, but only up
@@ -124,14 +127,14 @@ void TerrainElevation::process_rebase(Object *p_jsb, double precise_h, double fa
 		{
 			fdm->reinitialize_from_pose(ac_node->get_global_transform(), 0.0, h);
 		}
-		update_terrain_elevation(p_jsb, h, scenery_valid);
+		update_terrain_elevation(p_jsb, h, scenery_valid, precise, streamer_busy);
 		fdm->set_slew_mode(false);
 	}
 	_airborne_agl_m = 0.0; // one shot: the next pin (editor exit, teleport) releases on the ground unless told again
 	UtilityFunctions::print("Teleport cooldown expired – JSBSim released at ", ac_node->get_global_position());
 }
 
-void TerrainElevation::update_terrain_elevation(Object *p_jsb, double terrain_height_at_ac, bool scenery_valid)
+void TerrainElevation::update_terrain_elevation(Object *p_jsb, double terrain_height_at_ac, bool scenery_valid, bool precise, bool streamer_busy)
 {
 	// (The terrain_initialized gate is applied by GDScript before calling.)
 	// Skip the first N frames to let JSBSim stabilise.
@@ -154,6 +157,40 @@ void TerrainElevation::update_terrain_elevation(Object *p_jsb, double terrain_he
 	if (std::isnan(terrain_height_at_ac))
 	{
 		return;
+	}
+
+	// The scenery's tile under the aircraft can go away for a moment (LOD
+	// change with the camera far off, a tile reload) and the coarse globe
+	// answers instead, tens of metres off: at LSZH 463 m for 428 m, which
+	// lifted a standing aircraft 33 m into the air (2026-11-28). The precise
+	// ground stays in the FDM while tiles stream; the globe takes over when
+	// there is no tile to wait for (flown out of the scenery).
+	const int64_t now_msec = Time::get_singleton()->get_ticks_msec();
+	if (precise)
+	{
+		_had_precise = true;
+		_coarse_since_msec = 0;
+	}
+	else if (_had_precise)
+	{
+		const Vector3 here = ac_node != nullptr ? ac_node->get_global_position() : Vector3();
+		if (_coarse_since_msec == 0)
+		{
+			_coarse_since_msec = now_msec;
+			_coarse_last_busy_msec = now_msec;
+			_coarse_hold_pos = here;
+		}
+		if (streamer_busy)
+		{
+			_coarse_last_busy_msec = now_msec;
+		}
+		if (now_msec - _coarse_last_busy_msec < COARSE_HOLD_IDLE_MSEC && now_msec - _coarse_since_msec < COARSE_HOLD_CAP_MSEC
+				&& here.distance_to(_coarse_hold_pos) < COARSE_HOLD_RADIUS_M)
+		{
+			return;
+		}
+		_had_precise = false;
+		_coarse_since_msec = 0;
 	}
 
 	const double h = terrain_height_at_ac + elevation_offset;

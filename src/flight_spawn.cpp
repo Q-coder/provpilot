@@ -29,6 +29,7 @@ void FlightSpawn::_bind_methods()
 	ClassDB::bind_method(D_METHOD("has_target"), &FlightSpawn::has_target);
 	ClassDB::bind_method(D_METHOD("process_rebase"), &FlightSpawn::process_rebase);
 	ClassDB::bind_method(D_METHOD("update_terrain_elevation"), &FlightSpawn::update_terrain_elevation);
+	ClassDB::bind_method(D_METHOD("set_down_here"), &FlightSpawn::set_down_here);
 	ClassDB::bind_method(D_METHOD("set_start", "agl_m", "airspeed_kts", "heading_deg"), &FlightSpawn::set_start);
 	ClassDB::bind_method(D_METHOD("is_airborne_start"), &FlightSpawn::is_airborne_start);
 	// first: true after the first-flight initialisation, false after a teleport.
@@ -368,7 +369,26 @@ void FlightSpawn::update_terrain_elevation()
 	}
 	// JSBSim's ground is the DRAWN surface: the runway / taxiway / apron
 	// meshes sit a few centimetres above the flattened terrain (design §12.5).
-	terrain->update_terrain_elevation(jsb, world->ground_height_below(ac_node->get_global_position()), scenery_valid());
+	const Vector3 pos = ac_node->get_global_position();
+	const Vector3 g = WorldScenery::geodetic_of(pos);
+	const bool precise = !std::isnan(world->scenery_elevation_geodetic(g.x, g.y));
+	terrain->update_terrain_elevation(jsb, world->ground_height_below(pos), scenery_valid(), precise, !precise && world->streamer_busy());
+}
+
+// Resume after a crash: the wreck does not go on tumbling on JSBSim's contact
+// springs. The aircraft is set down where it is, upright and at rest, controls
+// reset and gear down, as a flight start without the loading view.
+bool FlightSpawn::set_down_here()
+{
+	JSBGodot *fdm = Object::cast_to<JSBGodot>(jsb);
+	if (!initialized || ac_node == nullptr || fdm == nullptr)
+	{
+		return false;
+	}
+	const Vector3 g = WorldScenery::geodetic_of(ac_node->get_global_position());
+	const Vector2 en = Geo::wgs84_to_lv95(g.x, g.y);
+	set_start(0.0, 0.0, NAN);
+	return teleport(en.x, en.y, Math::fposmod(fdm->get_heading(), 360.0), nullptr);
 }
 
 } // namespace jsbgodot

@@ -34,7 +34,10 @@ without a section: 3.8 / -1.52 g, no speed check.
 
 With the checkbox on: the flight is frozen and a dialog names the reason, with
 **Restart** (the same flight again) and **Resume** (stay at the scene); see
-docs/LOGBOOK.md. With it off the reason is only printed to the log and the
+docs/LOGBOOK.md. Resume sets the aircraft down where it is, upright and at
+rest, controls reset and gear down (`FlightSpawn::set_down_here`): left to
+JSBSim's contact springs the wreck went on tumbling and crashed again and
+again. Over water it is left alone and sinks. Test: `smoke_crash_resume`. With it off the reason is only printed to the log and the
 flight goes on (over water the aircraft sinks, docs/SEA.md).
 
 The monitor is quiet for 6 s after a flight starts and while the spawn pins
@@ -63,6 +66,15 @@ flight start on a flight model rebuilt from scratch (`model_tainted`).
 Test: `smoke_fdm_divergence`.
 
 Test: `probe_crash -- <id> <dive|g|land|drop> [detection 0|1]`.
+
+## The ground under the aircraft (always on)
+
+When the scenery's tile under the aircraft is gone for a moment (LOD change,
+reload) the coarse globe answers the height query, tens of metres off: at
+LSZH 463 m for 428 m, which lifted a standing aircraft 33 m into the air after
+a Restart (2026-11-28). `TerrainElevation` keeps the precise ground in the FDM
+while tiles stream; the globe takes over once the streamer has been idle for
+3 s, the aircraft has moved 500 m on, or after 60 s.
 
 ## Open
 

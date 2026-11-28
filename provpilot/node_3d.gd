@@ -1188,6 +1188,12 @@ func _on_crash_resume() -> void:
 		_recover_at_spot()   # nothing to resume: the flight model is gone
 		return
 	_crash.reset()   # quiet for a few seconds, then armed again
+	# The wreck would go on tumbling on the contact springs and crash again
+	# and again: set it down at the scene, upright and at rest. Over water it
+	# is left alone (it sinks, docs/SEA.md).
+	var floor_m: float = _world.terrain_elevation_below(_ac.global_position)
+	if is_nan(floor_m) or floor_m >= -0.5:
+		_spawn.set_down_here()
 
 
 ## The flight model stands still (pause, crash dialog); the scene keeps drawing.

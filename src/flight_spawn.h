@@ -73,6 +73,8 @@ namespace jsbgodot
         // JSBSim release, and the ground elevation under the aircraft.
         void process_rebase();
         void update_terrain_elevation();
+        // Resume after a crash: upright and at rest on the ground at the spot.
+        bool set_down_here();
 
     protected:
         Node3D *ac_node = nullptr;

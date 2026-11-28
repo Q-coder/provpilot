@@ -75,7 +75,10 @@ namespace jsbgodot
         // ground-collision model (Godot Y + elevation_offset -> ASL). Skips until
         // terrain_init_delay_frames have elapsed, while p_jsb is null, while the
         // precise scenery node is invalid, and never pushes a NAN height.
-        void update_terrain_elevation(Object *p_jsb, double terrain_height_at_ac, bool scenery_valid);
+        // precise: the height is the scenery's (false: the coarse globe answered
+        // because no tile is loaded there). A precise ground that turns coarse
+        // is held while tiles stream (a tile reloading under the aircraft).
+        void update_terrain_elevation(Object *p_jsb, double terrain_height_at_ac, bool scenery_valid, bool precise = true, bool streamer_busy = false);
 
         // ── Getters (loading-progress bar + config) ──
         int get_rebase_cooldown() const;
@@ -117,6 +120,16 @@ namespace jsbgodot
         // a jump of > 1 m in one frame means a tile streamed in under the AC.
         double _last_pushed_h = NAN;
         int64_t _last_lift_msec = 0;
+        // Precise ground that turned coarse (tile unloaded / reloading under
+        // the aircraft): the previous elevation stays until the streamer has
+        // been idle for COARSE_HOLD_IDLE_MSEC (then there is no tile to wait
+        // for), the aircraft has left the place, or the cap.
+        bool _had_precise = false;
+        int64_t _coarse_since_msec = 0, _coarse_last_busy_msec = 0;
+        Vector3 _coarse_hold_pos;
+        static constexpr int64_t COARSE_HOLD_IDLE_MSEC = 3000;
+        static constexpr int64_t COARSE_HOLD_CAP_MSEC = 60000;
+        static constexpr double COARSE_HOLD_RADIUS_M = 500.0;
 
         Node3D *ac_node = nullptr;
     };
