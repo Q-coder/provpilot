@@ -258,8 +258,8 @@
     <a href="#changelog">Changelog</a>
   </nav>
   <div class="dl-buttons">
-    <a class="dl-btn" id="dmg-link" href="releases/ProvPilot-1.1.2-arm64.dmg">macOS</a>
-    <a class="dl-btn win" id="win-link" href="releases/ProvPilot-Windows-1.1.2.zip">Windows</a>
+    <a class="dl-btn" id="dmg-link" href="releases/ProvPilot-1.2.0-arm64.dmg">macOS</a>
+    <a class="dl-btn win" id="win-link" href="releases/ProvPilot-Windows-1.2.0.zip">Windows</a>
   </div>
 </header>
 
@@ -277,8 +277,8 @@
       pick an airport, and go.
     </p>
     <div class="ctas">
-      <a class="dl-btn" id="dmg-link-hero" href="releases/ProvPilot-1.1.2-arm64.dmg">Download for macOS (Apple Silicon)</a>
-      <a class="dl-btn win" id="win-link-hero" href="releases/ProvPilot-Windows-1.1.2.zip">Download for Windows</a>
+      <a class="dl-btn" id="dmg-link-hero" href="releases/ProvPilot-1.2.0-arm64.dmg">Download for macOS (Apple Silicon)</a>
+      <a class="dl-btn win" id="win-link-hero" href="releases/ProvPilot-Windows-1.2.0.zip">Download for Windows</a>
     </div>
 
     <div class="shots">
@@ -304,7 +304,7 @@
     </p>
     <p>
       Originally a Godot 3 demo by <a href="https://github.com/chunky/jsbgodot">chunky/jsbgodot</a>,
-      ProVPilot has been rewritten from the ground up for Godot 4.7 with a custom
+      ProVPilot has been rewritten from the ground up for Godot 4.8 with a custom
       double-precision engine fork. Since 1.0.20 the world is a true WGS84 globe:
       no floating-origin tricks, no jitter at coordinate extremes, a 200&nbsp;km+
       visible horizon, and a flight from Oslo to Zürich crosses no seams.
@@ -384,7 +384,7 @@
           <li>Pick an airport in the welcome screen and click <strong>Fly!</strong></li>
         </ol>
         <p style="color: var(--fg-dim); font-size: 13px;">
-          Requirements: macOS 12+, Apple Silicon (M1 or newer). Disk: a few GB for
+          Requirements: macOS 13+, Apple Silicon (M1 or newer). Disk: a few GB for
           the base packs.
         </p>
       </div>
@@ -562,6 +562,19 @@
     <p style="color: var(--fg-dim);">
       Latest builds are linked from the download buttons above.
     </p>
+
+    <article class="release">
+      <h3>v1.2.0 &mdash; Godot 4.8, a European road and rail kit, trains to drive</h3>
+      <p class="release-date">December 2026</p>
+      <ul>
+        <li><strong>Godot 4.8</strong> &mdash; the engine moves from 4.7 to 4.8. The macOS build now needs macOS&nbsp;13 or newer.</li>
+        <li><strong>Road kit</strong> &mdash; roads are assembled from a kit of European road elements: motorways with two and three lanes, main and minor roads, ramps, roundabouts, bridges, tunnels and their portals. A new bake builds the network from OpenStreetMap out of matching parts.</li>
+        <li><strong>Rail kit and rail traffic</strong> &mdash; tracks, points, platforms, bridges and tunnels as kit elements, baked from OpenStreetMap and swissTLM3D, with trains running to a timetable where a railway has been baked.</li>
+        <li><strong>Trains to drive</strong> &mdash; the SBB Re&nbsp;450 S-Bahn double-deck train and the DB&nbsp;641 diesel railcar join the car and the Re&nbsp;4/4 in the Vehicles frame; they start on a station track.</li>
+        <li><strong>Scenery for the new kits</strong> &mdash; the base scenery packs still carry the earlier roads; road and rail scenery built with the kits is not in the packs yet.</li>
+        <li><strong>Start-up and safety nets</strong> &mdash; one loading bar for the whole wait before a flight; the Scenery Library is a table in priority order with move arrows and marks missing folders; a watchdog catches a diverging flight model instead of freezing the simulation; Resume after a crash sets the aircraft down at rest.</li>
+      </ul>
+    </article>
 
     <article class="release">
       <h3>v1.1.2 &mdash; Engines running on every flight start</h3>
