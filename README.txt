@@ -53,7 +53,8 @@ AIRCRAFT
                                 Settings -> Aircraft -> Livery
   Schleicher ASK 21           — glider (airborne start in Settings ->
                                 Aircraft -> Start until winch and tow exist)
-  Vehicles: a car and an Re 4/4 locomotive (welcome screen, Vehicles)
+  Vehicles: a car, an Re 4/4 locomotive, the SBB Re 450 S-Bahn train and the
+                                DB 641 diesel railcar (welcome screen, Vehicles)
 
 
 CONTROLS
