@@ -257,7 +257,7 @@ if (-not $SkipGodotCpp) {
     # Build godot-cpp
     Push-Location $godotCppDir
     try {
-        cmd /c "scons platform=windows arch=x86_64 precision=double -j$Jobs 2>&1"
+        cmd /c "scons platform=windows arch=x86_64 precision=double custom_api_file=gdextension/extension_api.json -j$Jobs 2>&1"
         if ($LASTEXITCODE -ne 0) { throw "godot-cpp scons failed (exit $LASTEXITCODE)" }
         Write-Host '  [OK] godot-cpp built.' -ForegroundColor Green
     }
