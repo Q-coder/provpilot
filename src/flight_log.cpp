@@ -26,6 +26,9 @@ void FlightLog::_bind_methods()
 	ClassDB::bind_method(D_METHOD("note_crash", "reason"), &FlightLog::note_crash);
 	ClassDB::bind_method(D_METHOD("end", "lat", "lon", "place"), &FlightLog::end);
 	ClassDB::bind_method(D_METHOD("is_recording"), &FlightLog::is_recording);
+	ClassDB::bind_method(D_METHOD("has_position"), &FlightLog::has_position);
+	ClassDB::bind_method(D_METHOD("get_last_lat"), &FlightLog::get_last_lat);
+	ClassDB::bind_method(D_METHOD("get_last_lon"), &FlightLog::get_last_lon);
 	ClassDB::bind_method(D_METHOD("current_entry"), &FlightLog::current_entry);
 	ClassDB::bind_method(D_METHOD("current_samples"), &FlightLog::current_samples);
 	ClassDB::bind_static_method("FlightLog", D_METHOD("read_entries", "dir"), &FlightLog::read_entries);
@@ -46,6 +49,11 @@ FlightLog *FlightLog::get_active() { return active; }
 void FlightLog::set_directory(const String &dir) { directory = dir; }
 String FlightLog::get_directory() const { return directory; }
 bool FlightLog::is_recording() const { return recording; }
+// Where the flight was last sampled: the end of a flight that is closed when
+// the aircraft node is already gone (the app quits).
+bool FlightLog::has_position() const { return recording && have_last; }
+double FlightLog::get_last_lat() const { return last_lat; }
+double FlightLog::get_last_lon() const { return last_lon; }
 Array FlightLog::current_samples() const { return samples; }
 
 static double great_circle_m(double lat1, double lon1, double lat2, double lon2)

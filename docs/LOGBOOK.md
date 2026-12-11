@@ -5,8 +5,9 @@ Since 2026-11-15.
 ## Logbook
 
 `FlightLog` (`src/flight_log.cpp`) records every flight and writes it when the
-next flight is requested or the window closes; flights under 30 s are not
-kept. One pilot for now ("Pilot"); profiles come later.
+pilot ends it (Escape, see below), when the next flight is requested or when
+the app quits; flights under 30 s are not kept. A flight closed after the
+aircraft node has left the tree (Quit) ends where it was last sampled. One pilot for now ("Pilot"); profiles come later.
 
 - `logbook.json` next to provpilot.cfg: `{schema, pilot, flights: [...]}`,
   newest first, at most 2000. Per flight: id (start time, unix), pilot,
@@ -24,6 +25,18 @@ flights as a table (the running flight first), and **Black Box** (or a double
 click): the flight's figures and its altitude / speed profile over time.
 
 Test: `probe_logbook_shot -- <out_dir>`; `probe_crash` prints the entry count.
+
+## End flight?
+
+Escape in a flight (not while driving, not with the crash dialog up) freezes
+the flight and asks **End flight?**
+
+- **Yes** completes the logbook entry (To = the airport within 5 km) and goes
+  to the welcome screen; there is nothing to continue until the next Fly!
+- **No** goes to the welcome screen and keeps the flight open (Continue).
+- **Cancel**, or Escape again, flies on.
+
+Test: `smoke_end_flight` (its logbook goes below `user://`).
 
 ## Pause
 
@@ -43,5 +56,3 @@ either way.
 ## Open
 
 - Pilot profiles; a map of the track in the black box; export.
-- A flight that ends by switching to the welcome screen without a new Fly!
-  stays open until the next flight or the exit.

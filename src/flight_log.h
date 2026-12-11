@@ -36,6 +36,9 @@ public:
     // closes the flight; written to the logbook when it lasted MIN_FLIGHT_S
     Dictionary end(double lat, double lon, const String &place);
     bool is_recording() const;
+    bool has_position() const;
+    double get_last_lat() const;
+    double get_last_lon() const;
     Dictionary current_entry() const;   // the running flight's figures so far
     Array current_samples() const;
 

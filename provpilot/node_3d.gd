@@ -70,6 +70,8 @@ var _diverged_at: Array = []          # [lat, lon, heading] of a diverged flight
 var _recover_on_ground := false       # the next Fly! is a recovery: on the ground, at rest
 var _last_flight: Array = []          # [aircraft id, E, N, heading] of the running flight
 var _crash_dialog: Control = null
+var _end_dialog: Control = null       # Escape in a flight: "End flight?" (docs/LOGBOOK.md)
+var _flight_ended := false            # ended with Yes: nothing to continue until the next Fly!
 var _crash_reason_label: Label = null
 var _paused := false                  # the P key (docs/LOGBOOK.md has the pause notes)
 var _pause_label: Label = null
@@ -333,7 +335,7 @@ func _setup_sky_atmosphere() -> void:
 func _process(delta: float) -> void:
 	if KeyBindings.just_pressed("fullscreen_toggle"):   # Alt+Enter, also over the menus
 		_set_fullscreen(not _is_fullscreen(), true)
-	if KeyBindings.just_pressed("pause") and not _ui_up() and not _fly_loading and _crash_reason == "":
+	if KeyBindings.just_pressed("pause") and not _ui_up() and not _fly_loading and _crash_reason == "" and not _end_dialog_up():
 		_set_paused(not _paused)
 	_spawn.process_deferred_init()   # first flight: JSBSim onto the streamed terrain
 	_sky.update(delta, get_viewport())
@@ -407,11 +409,17 @@ func _process(delta: float) -> void:
 		return
 	# Escape: back to the welcome screen (edge-detected; the editor leaves on
 	# the same press and sets _escape_held so the still-held key is ignored).
+	# In a flight it asks first: "End flight?" Yes / No / Cancel, and a second
+	# Escape is Cancel. Driving and a crashed flight go straight to the menu.
 	if Input.is_key_pressed(KEY_ESCAPE):
 		if not _escape_held and _welcome_screen:
 			_escape_held = true
-			_welcome_screen.set_continue_enabled(not _spawn.is_first_flight())
-			_welcome_screen.show_welcome()
+			if _end_dialog_up():
+				_on_end_flight_cancel()
+			elif _flight_log.is_recording() and not _aircraft.is_vehicle() and _crash_reason == "":
+				_show_end_dialog()
+			else:
+				_to_welcome()
 			return
 	else:
 		_escape_held = false
@@ -694,8 +702,10 @@ func _on_welcome_flight_requested(aircraft_id: String, swiss_e: float, swiss_n: 
 	_last_flight = [aircraft_id, swiss_e, swiss_n, heading_deg]
 	_crash.configure(_aircraft.get_config())
 	_close_crash_dialog()
+	_close_end_dialog()
 	_set_paused(false)
 	_end_logged_flight()
+	_flight_ended = false
 	var start_ll: Vector2 = Geo.lv95_to_wgs84(swiss_e, swiss_n)
 	var cfg_now = _aircraft.get_config()
 	var ac_name: String = cfg_now.get_string("aircraft", "name", aircraft_id) if cfg_now else aircraft_id
@@ -879,7 +889,7 @@ func _on_settings_closed() -> void:
 		_runways_merged = RunwaysLib.load_merged(_settings.get_scenery_areas())
 		_refresh_welcome_airports()
 	if _welcome_screen:
-		_welcome_screen.set_continue_enabled(not _spawn.is_first_flight())
+		_welcome_screen.set_continue_enabled(_can_continue())
 		_welcome_screen.visible = true
 		_welcome_screen.show_welcome()
 	if switch_window:
@@ -1205,7 +1215,7 @@ func _config_for_aircraft(id: String):
 ## crash freezes the flight and opens a dialog: Restart starts the flight
 ## again, Resume stays at the scene.
 func _update_crash(delta: float) -> void:
-	if _crash_reason != "" or _paused:
+	if _crash_reason != "" or _paused or _end_dialog_up():
 		return
 	if jsb_node == null or not is_instance_valid(_ac) or _fly_loading or _ui_up() or _aircraft.is_vehicle():
 		return
@@ -1387,7 +1397,103 @@ func _end_logged_flight() -> void:
 		var g: Vector3 = W3DCoords.ecef_to_geodetic(_ac.global_position)
 		lat = g.x
 		lon = g.y
+	elif _flight_log.has_position():
+		# the aircraft node is off the tree (the app quits): where the flight
+		# was last sampled. The entry read "0.000 N 0.000 E" before.
+		lat = _flight_log.get_last_lat()
+		lon = _flight_log.get_last_lon()
 	_flight_log.end(lat, lon, _place_name(lat, lon))
+
+
+## Escape in a flight (docs/LOGBOOK.md): Yes closes the logbook entry and goes
+## to the menu, No goes to the menu and keeps the flight (Continue), Cancel
+## flies on. The flight stands still while the question is up.
+func _end_dialog_up() -> bool:
+	return _end_dialog != null and _end_dialog.visible
+
+
+func _can_continue() -> bool:
+	return not _spawn.is_first_flight() and not _flight_ended
+
+
+func _to_welcome() -> void:
+	_welcome_screen.set_continue_enabled(_can_continue())
+	_welcome_screen.show_welcome()
+
+
+func _show_end_dialog() -> void:
+	if _end_dialog == null:
+		_build_end_dialog()
+	_end_dialog.visible = true
+	_freeze_flight(true)
+
+
+func _close_end_dialog() -> void:
+	if not _end_dialog_up():
+		return
+	_end_dialog.visible = false
+	_freeze_flight(_paused or _crash_reason != "")
+
+
+func _on_end_flight_yes() -> void:
+	_close_end_dialog()
+	_end_logged_flight()
+	_flight_ended = true
+	_to_welcome()
+
+
+func _on_end_flight_no() -> void:
+	_close_end_dialog()
+	_to_welcome()
+
+
+func _on_end_flight_cancel() -> void:
+	_close_end_dialog()
+
+
+func _build_end_dialog() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	_end_dialog = center
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.09, 0.11, 0.94)
+	style.border_color = Color(0.3, 0.55, 0.85)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "End flight?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	for spec in [["Yes", "_on_end_flight_yes"], ["No", "_on_end_flight_no"], ["Cancel", "_on_end_flight_cancel"]]:
+		var b := Button.new()
+		b.text = spec[0]
+		b.custom_minimum_size = Vector2(150, 48)
+		b.add_theme_font_size_override("font_size", 20)
+		b.focus_mode = Control.FOCUS_NONE   # the flight keys stay with the sim
+		b.pressed.connect(Callable(self, spec[1]))
+		row.add_child(b)
+	var hint := Label.new()
+	hint.text = "Yes completes the logbook entry and goes to the menu.\nNo goes to the menu and keeps the flight (Continue).\nCancel or Escape flies on."
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65))
+	box.add_child(hint)
 
 
 ## The airport within 5 km (its ICAO code), or the coordinates.
@@ -1411,5 +1517,5 @@ func _place_name(lat: float, lon: float) -> String:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
-		if _flight_log and _flight_log.is_recording() and is_instance_valid(_ac):
-			_end_logged_flight()
+		if _flight_log and _flight_log.is_recording():
+			_end_logged_flight()   # also with the aircraft gone: the log knows where it was
