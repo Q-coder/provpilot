@@ -1097,11 +1097,19 @@ void WelcomeScreen::show_about_dialog()
 	rtl->add_theme_font_size_override("bold_font_size", FONT_SM);
 	rtl->connect("meta_clicked", Callable(this, "_on_about_meta_clicked"));
 	const String ver = ProjectSettings::get_singleton()->get_setting("application/config/version", "0.0.0");
+	// The engine line names the engine the app runs on, not a number typed here
+	// (it read "4.6" through two engine updates).
+	const Dictionary engine_info = Engine::get_singleton()->get_version_info();
+	String engine_ver = vformat("%d.%d", (int)engine_info.get("major", 0), (int)engine_info.get("minor", 0));
+	if ((int)engine_info.get("patch", 0) > 0)
+	{
+		engine_ver += vformat(".%d", (int)engine_info.get("patch", 0));
+	}
 	rtl->set_text(String::utf8(
 			"[center][b]ProVPilot v") + ver + String::utf8("[/b]\n"
 			"Flight Simulator \xE2\x80\x94 \xC2\xA9 2025-2026 Gerhard Gubler[/center]\n\n"
 			"[b]Built with[/b]\n"
-			"\xE2\x80\xA2 [url=https://godotengine.org]Godot Engine[/url] 4.6 (custom [i]4.6-macdev[/i] fork, double precision) \xE2\x80\x94 MIT\n"
+			"\xE2\x80\xA2 [url=https://godotengine.org]Godot Engine[/url] ") + engine_ver + String::utf8(" (double-precision build) \xE2\x80\x94 MIT\n"
 			"\xE2\x80\xA2 [url=https://jsbsim.sourceforge.net]JSBSim[/url] flight dynamics model \xE2\x80\x94 LGPL 2.1\n"
 			"\xE2\x80\xA2 [url=https://github.com/Q-coder/scenery3d]Scenery3D[/url] and [url=https://github.com/Q-coder/world3d]world3d[/url] GDExtensions \xE2\x80\x94 MIT\n\n"
 			"[b]Data sources[/b]\n"
