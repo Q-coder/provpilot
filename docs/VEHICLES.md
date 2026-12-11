@@ -4,6 +4,10 @@ Status 2026-10-11: a first cut. The welcome screen lists vehicles next to the
 aircraft, Fly! places the selected one on the chosen runway, and a car drives
 over the drawn ground with a kinematic model. Trains are placed only.
 
+Update 2026-12-06: the locomotive rides the baked railway (alpha): see
+"The train ride" in `RAIL_KIT.md`. The start button reads Drive! for a
+vehicle; a train starts at a station track.
+
 ## What exists
 
 | Piece | Where | Notes |

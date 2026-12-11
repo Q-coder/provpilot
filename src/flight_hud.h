@@ -83,6 +83,7 @@ namespace jsbgodot
         // Per frame while the intro plays: the distance readout. The bar and
         // the status belong to the caller (the loading progress).
         void update_intro(double distance_m);
+        void update_position(const Vector3 &pos);
         CanvasLayer *get_intro_hud() const;
         Label *get_intro_dist_label() const;
         Label *get_intro_status_label() const;

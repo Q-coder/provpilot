@@ -3108,6 +3108,8 @@ Array SceneryEditor::road_regions() const
 		const PackedStringArray dirs = rm->call("get_road_paths");
 		for (int d = 0; d < dirs.size(); d++)
 		{
+			if (dirs[d].get_file() != "roads")
+				continue; // a region's rails/ is listed with the road paths; the road bake writes roads/ only
 			const String region_dir = dirs[d].get_base_dir();                // .../Switzerland
 			const String region_id = region_dir.get_base_dir().get_file(); // switzerland-base
 			if (region_id != "" && FileAccess::file_exists(region_dir.path_join("terrain").path_join("manifest.json")))

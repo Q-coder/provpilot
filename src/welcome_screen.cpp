@@ -5,6 +5,7 @@
 #include <godot_cpp/core/memory.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/file_dialog.hpp>
 #include <godot_cpp/classes/h_separator.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "geo.h"
 #include "install_config.h"
 #include "settings_store.h"
 
@@ -58,11 +60,13 @@ static const int AIRCRAFT_COUNT = 8;
 // Ground vehicles (aircraft/<id>/aircraft.cfg with a [vehicle] section): the
 // "Vehicles" frame below the aircraft. Fly! places them on the runway;
 // DriveMode drives a car, a train is placed only (for now).
-static const struct { const char *id; const char *label; const char *desc; } VEHICLES[] = {
-	{"car", "Low poly car", "Small car for road testing: W / S drive, A / D steer, B handbrake (Settings > Keyboard, Vehicle)."},
-	{"re44", "SBB Re 4/4 locomotive", "Swiss electric locomotive (CC-BY-4.0, hotdoghans). Placed on the runway; no train motion yet."},
+static const struct { const char *id; const char *label; const char *desc; bool train; } VEHICLES[] = {
+	{"car", "Low poly car", "Small car for road testing: W / S drive, A / D steer, B handbrake (Settings > Keyboard, Vehicle).", false},
+	{"re44", "SBB Re 4/4 locomotive", "Swiss electric locomotive (CC-BY-4.0, hotdoghans). Starts on a station track: W power, S brake / reverse, B emergency brake. The switches are set towards Zürich HB.", true},
+	{"re450", "SBB Re 450 S-Bahn (DPZ)", "Zürich S-Bahn double-deck train: Re 450 locomotive, two coaches and the control car. Starts on a station track: W faster, S slower / reverse, B emergency brake.", true},
+	{"br641", "DB 641 diesel railcar", "German regional diesel railcar (Alstom Coradia A TER), one vehicle with a cab at each end. Starts on a station track: W faster, S slower / reverse, B emergency brake.", true},
 };
-static const int VEHICLE_COUNT = 2;
+static const int VEHICLE_COUNT = 4;
 
 void WelcomeScreen::_bind_methods()
 {
@@ -77,6 +81,16 @@ void WelcomeScreen::_bind_methods()
 	ClassDB::bind_method(D_METHOD("_on_aircraft_selected", "index"), &WelcomeScreen::_on_aircraft_selected);
 	ClassDB::bind_method(D_METHOD("_on_vehicle_selected", "index"), &WelcomeScreen::_on_vehicle_selected);
 	ClassDB::bind_method(D_METHOD("is_vehicle_selected"), &WelcomeScreen::is_vehicle_selected);
+	ClassDB::bind_method(D_METHOD("is_train_selected"), &WelcomeScreen::is_train_selected);
+	ClassDB::bind_method(D_METHOD("set_station_files", "files"), &WelcomeScreen::set_station_files);
+	ClassDB::bind_method(D_METHOD("fly_button_text"), &WelcomeScreen::fly_button_text);
+	ClassDB::bind_method(D_METHOD("get_departure"), &WelcomeScreen::get_departure);
+	ClassDB::bind_method(D_METHOD("select_place", "name"), &WelcomeScreen::select_place);
+	ClassDB::bind_method(D_METHOD("get_target_name"), &WelcomeScreen::get_target_name);
+	ClassDB::bind_method(D_METHOD("get_target_tracks"), &WelcomeScreen::get_target_tracks);
+	ClassDB::bind_method(D_METHOD("select_target", "name"), &WelcomeScreen::select_target);
+	ClassDB::bind_method(D_METHOD("_on_track_selected", "index"), &WelcomeScreen::_on_track_selected);
+	ClassDB::bind_method(D_METHOD("select_track", "index"), &WelcomeScreen::select_track);
 	ClassDB::bind_method(D_METHOD("_on_airport_selected", "index"), &WelcomeScreen::_on_airport_selected);
 	ClassDB::bind_method(D_METHOD("_on_airport_activated", "index"), &WelcomeScreen::_on_airport_activated);
 	ClassDB::bind_method(D_METHOD("_on_search_changed", "text"), &WelcomeScreen::_on_search_changed);
@@ -181,6 +195,177 @@ String WelcomeScreen::get_selected_aircraft_id() const
 bool WelcomeScreen::is_vehicle_selected() const
 {
 	return selected_vehicle_idx >= 0 && selected_vehicle_idx < VEHICLE_COUNT;
+}
+
+String WelcomeScreen::fly_button_text() const
+{
+	return fly_button != nullptr ? fly_button->get_text() : String();
+}
+
+bool WelcomeScreen::select_place(const String &name)
+{
+	for (int i = 0; i < filtered_airports.size(); i++)
+	{
+		if (String(filtered_airports[i].get("name", "")) == name || (!name.is_empty() && String(filtered_airports[i].get("icao", "")) == name))
+		{
+			airport_list->select(i);
+			_on_airport_selected(i);
+			return true;
+		}
+	}
+	return false;
+}
+
+// The destinations a train can reach from the chosen track (the bake's
+// "reach" list; every station where the file has none).
+void WelcomeScreen::refresh_targets()
+{
+	if (target_picker == nullptr)
+		return;
+	const String keep = target_picker->get_selected() >= 0 ? target_picker->get_item_text(target_picker->get_selected()) : String();
+	target_picker->clear();
+	String goal;
+	bool listed = false;
+	const Array tracks = selected_airport.get("tracks", Array());
+	const int ti = runway_picker != nullptr ? runway_picker->get_selected() : -1;
+	if (listing_stations && ti >= 0 && ti < tracks.size() && Dictionary(tracks[ti]).has("reach"))
+	{
+		const Array reach = Dictionary(tracks[ti]).get("reach", Array());
+		for (int i = 0; i < reach.size(); i++)
+			target_picker->add_item(reach[i]);
+		listed = true;
+	}
+	for (int i = 0; i < stations.size(); i++)
+	{
+		const Dictionary st = stations[i];
+		goal = st.get("goal", goal);
+		if (!listed && String(st.get("name", "")) != String(selected_airport.get("name", "")))
+			target_picker->add_item(st.get("name", ""));
+	}
+	if (!select_target(keep) && !select_target(goal) && target_picker->get_item_count() > 0)
+		target_picker->select(0);
+	if (status_label != nullptr && listing_stations)
+		status_label->set_text(target_picker->get_item_count() == 0 ? "No station can be reached from this track without reversing." : "");
+}
+
+void WelcomeScreen::_on_track_selected(int)
+{
+	if (listing_stations)
+		refresh_targets();
+}
+
+String WelcomeScreen::get_target_name() const
+{
+	return (target_picker != nullptr && listing_stations && target_picker->get_selected() >= 0) ? target_picker->get_item_text(target_picker->get_selected()) : String();
+}
+
+PackedInt32Array WelcomeScreen::get_target_tracks() const
+{
+	PackedInt32Array out;
+	const String name = get_target_name();
+	for (int i = 0; i < stations.size() && !name.is_empty(); i++)
+	{
+		const Dictionary st = stations[i];
+		if (String(st.get("name", "")) != name)
+			continue;
+		const Array tracks = st.get("tracks", Array());
+		for (int k = 0; k < tracks.size(); k++)
+			out.push_back((int)(double)Dictionary(tracks[k]).get("track", -1));
+	}
+	return out;
+}
+
+void WelcomeScreen::select_track(int index)
+{
+	if (runway_picker != nullptr && index >= 0 && index < runway_picker->get_item_count())
+	{
+		runway_picker->select(index);
+		_on_track_selected(index);
+	}
+}
+
+bool WelcomeScreen::select_target(const String &name)
+{
+	for (int i = 0; target_picker != nullptr && i < target_picker->get_item_count(); i++)
+	{
+		if (target_picker->get_item_text(i) == name)
+		{
+			target_picker->select(i);
+			return true;
+		}
+	}
+	return false;
+}
+
+bool WelcomeScreen::is_train_selected() const
+{
+	return is_vehicle_selected() && VEHICLES[selected_vehicle_idx].train;
+}
+
+// Stations as the list's entries: {name, type "station", elevation_m,
+// tracks [{label, e, n, heading, under, to_goal}], goal}.
+void WelcomeScreen::set_station_files(const PackedStringArray &files)
+{
+	stations.clear();
+	for (int f = 0; f < files.size(); f++)
+	{
+		if (!FileAccess::file_exists(files[f]))
+			continue;
+		const Variant parsed = JSON::parse_string(FileAccess::get_file_as_string(files[f]));
+		if (parsed.get_type() != Variant::DICTIONARY)
+			continue;
+		const Dictionary doc = parsed;
+		const Array list = doc.get("stations", Array());
+		for (int i = 0; i < list.size(); i++)
+		{
+			Dictionary st = list[i];
+			st["type"] = "station";
+			st["icao"] = "";
+			st["goal"] = doc.get("goal", "");
+			stations.push_back(st);
+		}
+	}
+	if (listing_stations && airport_list != nullptr)
+		refresh_place_mode();
+}
+
+// The place list follows the selection: stations for a train, airports for
+// everything else; the start button says what will happen.
+void WelcomeScreen::refresh_place_mode()
+{
+	const bool want = is_train_selected();
+	if (fly_button != nullptr)
+		fly_button->set_text(is_vehicle_selected() ? "Drive!" : "Fly!");
+	if (airport_list == nullptr)
+		return;
+	listing_stations = want;
+	if (place_header != nullptr)
+		place_header->set_text(want ? "Starting Station" : "Starting Airport");
+	if (details_header != nullptr)
+		details_header->set_text(want ? "Station Details" : "Airport Details");
+	if (runway_label != nullptr)
+		runway_label->set_text(want ? "Track:" : "Runway:");
+	if (filter_row != nullptr)
+		filter_row->set_visible(!want);
+	if (search_input != nullptr)
+		search_input->set_placeholder(want ? "Station name..." : "ICAO or name...");
+	if (target_row != nullptr)
+	{
+		target_row->set_visible(want);
+		refresh_targets();
+	}
+	selected_airport = Dictionary();
+	apply_filters();
+	if (!filtered_airports.is_empty())
+	{
+		airport_list->select(0);
+		_on_airport_selected(0);
+	}
+	else
+	{
+		runway_picker->clear();
+		airport_info->set_text(want ? "No railway is installed: the stations come with a scenery area that has a rails folder." : "");
+	}
 }
 
 String WelcomeScreen::aircraft_label(const String &id)
@@ -333,7 +518,8 @@ void WelcomeScreen::build_aircraft_panel(HBoxContainer *parent)
 void WelcomeScreen::build_airport_panel(HBoxContainer *parent)
 {
 	VBoxContainer *vbox = column(parent, 1.3, 10);
-	vbox->add_child(header_label("Starting Airport", FONT_LG, ACCENT_COLOR));
+	place_header = header_label("Starting Airport", FONT_LG, ACCENT_COLOR);
+	vbox->add_child(place_header);
 	// Search bar
 	HBoxContainer *search_hbox = memnew(HBoxContainer);
 	search_hbox->add_theme_constant_override("separation", 8);
@@ -362,6 +548,7 @@ void WelcomeScreen::build_airport_panel(HBoxContainer *parent)
 	filter_hbox->add_child(filter_grass);
 	filter_hbox->add_child(filter_heliport);
 	vbox->add_child(filter_hbox);
+	filter_row = filter_hbox;
 	// Airport list
 	airport_list = memnew(ItemList);
 	airport_list->set_v_size_flags(Control::SIZE_EXPAND_FILL);
@@ -374,7 +561,8 @@ void WelcomeScreen::build_airport_panel(HBoxContainer *parent)
 void WelcomeScreen::build_details_panel(HBoxContainer *parent)
 {
 	VBoxContainer *vbox = column(parent, 0.9, 12);
-	vbox->add_child(header_label("Airport Details", FONT_LG, ACCENT_COLOR));
+	details_header = header_label("Airport Details", FONT_LG, ACCENT_COLOR);
+	vbox->add_child(details_header);
 	airport_info = memnew(RichTextLabel);
 	airport_info->set_use_bbcode(true);
 	airport_info->set_fit_content(false);
@@ -390,13 +578,32 @@ void WelcomeScreen::build_details_panel(HBoxContainer *parent)
 	rwy_label->add_theme_font_size_override("font_size", FONT_MD);
 	rwy_label->set_custom_minimum_size(Vector2(100, 0));
 	rwy_hbox->add_child(rwy_label);
+	runway_label = rwy_label;
 	runway_picker = memnew(OptionButton);
 	runway_picker->add_theme_font_size_override("font_size", FONT_MD);
 	runway_picker->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 	runway_picker->set_custom_minimum_size(Vector2(0, 44));
 	runway_picker->get_popup()->add_theme_font_size_override("font_size", FONT_MD);
 	rwy_hbox->add_child(runway_picker);
+	runway_picker->connect("item_selected", Callable(this, "_on_track_selected"));
 	vbox->add_child(rwy_hbox);
+	// A train's destination: the switches are set towards it
+	HBoxContainer *to_hbox = memnew(HBoxContainer);
+	to_hbox->add_theme_constant_override("separation", 8);
+	Label *to_label = memnew(Label);
+	to_label->set_text("To:");
+	to_label->add_theme_font_size_override("font_size", FONT_MD);
+	to_label->set_custom_minimum_size(Vector2(100, 0));
+	to_hbox->add_child(to_label);
+	target_picker = memnew(OptionButton);
+	target_picker->add_theme_font_size_override("font_size", FONT_MD);
+	target_picker->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	target_picker->set_custom_minimum_size(Vector2(0, 44));
+	target_picker->get_popup()->add_theme_font_size_override("font_size", FONT_MD);
+	to_hbox->add_child(target_picker);
+	to_hbox->set_visible(false);
+	vbox->add_child(to_hbox);
+	target_row = to_hbox;
 	// Status
 	status_label = memnew(Label);
 	status_label->add_theme_color_override("font_color", Color(1.0, 0.27, 0.0));
@@ -490,6 +697,10 @@ void WelcomeScreen::_on_aircraft_selected(int index)
 	{
 		aircraft_desc->set_text(AIRCRAFT[index].desc);
 	}
+	if (listing_stations || (fly_button != nullptr && fly_button->get_text() != "Fly!"))
+	{
+		refresh_place_mode();
+	}
 }
 
 void WelcomeScreen::_on_vehicle_selected(int index)
@@ -504,6 +715,10 @@ void WelcomeScreen::_on_vehicle_selected(int index)
 		aircraft_list->deselect_all();
 	}
 	aircraft_desc->set_text(VEHICLES[index].desc);
+	if (listing_stations != is_train_selected() || (fly_button != nullptr && fly_button->get_text() != "Drive!"))
+	{
+		refresh_place_mode();
+	}
 }
 
 // ── Airport filter & search ─────────────────────────────────────────────────
@@ -536,9 +751,10 @@ void WelcomeScreen::apply_filters()
 {
 	const String search_text = search_input != nullptr ? search_input->get_text().strip_edges().to_lower() : String();
 	filtered_airports.clear();
-	for (int i = 0; i < airports.size(); i++)
+	const TypedArray<Dictionary> &source = listing_stations ? stations : airports;
+	for (int i = 0; i < source.size(); i++)
 	{
-		const Dictionary ap = airports[i];
+		const Dictionary ap = source[i];
 		if (!type_matches_filter(ap.get("type", "")))
 		{
 			continue;
@@ -555,8 +771,9 @@ void WelcomeScreen::apply_filters()
 		filtered_airports.push_back(ap);
 	}
 	// Sort alphabetically by ICAO
-	std::stable_sort(filtered_airports.ptrw(), filtered_airports.ptrw() + filtered_airports.size(), [](const Dictionary &a, const Dictionary &b) {
-		return String(a.get("icao", "")) < String(b.get("icao", ""));
+	const char *sort_key = listing_stations ? "name" : "icao";
+	std::stable_sort(filtered_airports.ptrw(), filtered_airports.ptrw() + filtered_airports.size(), [sort_key](const Dictionary &a, const Dictionary &b) {
+		return String(a.get(sort_key, "")) < String(b.get(sort_key, ""));
 	});
 	rebuild_airport_list();
 }
@@ -586,6 +803,13 @@ void WelcomeScreen::rebuild_airport_list()
 	for (int i = 0; i < filtered_airports.size(); i++)
 	{
 		const Dictionary &ap = filtered_airports[i];
+		if (listing_stations)
+		{
+			const int tracks = Array(ap.get("tracks", Array())).size();
+			airport_list->add_item(String(ap.get("name", "")) + "  (" + String::num_int64(tracks) + (tracks == 1 ? " track, " : " tracks, ") +
+					String::num_int64((int64_t)(double)ap.get("elevation_m", 0)) + " m)");
+			continue;
+		}
 		String icao = ap.get("icao", "----");
 		if (icao.is_empty())
 		{
@@ -619,6 +843,8 @@ void WelcomeScreen::_on_airport_selected(int index)
 	selected_airport = filtered_airports[index];
 	update_airport_info();
 	populate_runways();
+	if (listing_stations)
+		refresh_targets();
 }
 
 void WelcomeScreen::_on_airport_activated(int index)
@@ -633,6 +859,21 @@ void WelcomeScreen::update_airport_info()
 	if (ap.is_empty())
 	{
 		airport_info->set_text("");
+		return;
+	}
+	if (listing_stations)
+	{
+		const Array tracks = ap.get("tracks", Array());
+		String info = "[b]" + String(ap.get("name", "")) + "[/b]\nRailway station\n";
+		info += "Elevation: " + String::num_int64((int64_t)(double)ap.get("elevation_m", 0)) + "m MSL\n";
+		info += "The switches are set towards the station chosen under \"To\"; trains keep to the left-hand track.\n\nTracks:\n";
+		for (int i = 0; i < tracks.size(); i++)
+		{
+			const Dictionary t = tracks[i];
+			info += "  " + String(t.get("label", "?")) + (bool(t.get("under", false)) ? "  (under ground)" : "") + "\n";
+		}
+		info += "\n* numbered here: OpenStreetMap has no track number";
+		airport_info->set_text(info);
 		return;
 	}
 	String icao = ap.get("icao", "----");
@@ -679,6 +920,17 @@ void WelcomeScreen::populate_runways()
 	{
 		return;
 	}
+	if (listing_stations)
+	{
+		const Array tracks = ap.get("tracks", Array());
+		for (int i = 0; i < tracks.size(); i++)
+		{
+			const Dictionary t = tracks[i];
+			runway_picker->add_item("Track " + String(t.get("label", "?")) + (bool(t.get("under", false)) ? "  (under ground)" : "") +
+					(t.has("reach") ? vformat("  (%d stations ahead)", Array(t.get("reach", Array())).size()) : String()));
+		}
+		return;
+	}
 	const Array runways = ap.get("runways", Array());
 	if (runways.size() == 0)
 	{
@@ -723,6 +975,20 @@ Dictionary WelcomeScreen::get_selected_departure() const
 	}
 	const Array runways = ap.get("runways", Array());
 	const int rwy_idx = runway_picker->get_selected() >= 0 ? runway_picker->get_selected() : 0;
+	if (listing_stations)
+	{
+		// on the chosen platform track, looking the way the switches lead
+		const Array tracks = ap.get("tracks", Array());
+		if (tracks.is_empty())
+			return Dictionary();
+		const Dictionary t = tracks[CLAMP(rwy_idx, 0, (int)tracks.size() - 1)];
+		Dictionary d;
+		d["swiss_e"] = t.get("e", 0.0);
+		d["swiss_n"] = t.get("n", 0.0);
+		const Vector2 ll = Geo::lv95_to_wgs84(d["swiss_e"], d["swiss_n"]);
+		d["heading_deg"] = Math::fposmod((double)t.get("heading", 0.0) - Geo::lv95_grid_convergence_deg(ll.x, ll.y), 360.0);
+		return d;
+	}
 	if (runways.size() == 0)
 	{
 		const Dictionary pad = ap.get("pad", Dictionary());
@@ -779,7 +1045,7 @@ void WelcomeScreen::_on_fly_pressed()
 	const Dictionary dep = get_selected_departure();
 	if (dep.is_empty())
 	{
-		status_label->set_text("Please select an airport.");
+		status_label->set_text(listing_stations ? "Please select a station." : "Please select an airport.");
 		return;
 	}
 	emit_signal("flight_requested", get_selected_aircraft_id(), (double)dep["swiss_e"], (double)dep["swiss_n"], (double)dep["heading_deg"]);
@@ -791,7 +1057,7 @@ void WelcomeScreen::_on_edit_pressed()
 	const Dictionary dep = get_selected_departure();
 	if (dep.is_empty())
 	{
-		status_label->set_text("Please select an airport.");
+		status_label->set_text(listing_stations ? "Please select a station." : "Please select an airport.");
 		return;
 	}
 	emit_signal("edit_requested", (double)dep["swiss_e"], (double)dep["swiss_n"], (double)dep["heading_deg"]);

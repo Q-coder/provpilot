@@ -18,6 +18,7 @@
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -64,6 +65,25 @@ namespace jsbgodot
         void _on_vehicle_selected(int index);
 
         bool is_vehicle_selected() const;
+        // A train starts at a station: the stations of the rail bakes
+        // (rails/stations.json of the enabled scenery areas) take the place
+        // of the airports, their platform tracks that of the runways.
+        bool is_train_selected() const;
+        void set_station_files(const PackedStringArray &files);
+        // What the start button says, the chosen start {swiss_e, swiss_n,
+        // heading_deg}, and choosing a place of the list by its name or ICAO
+        // code (false when it is not listed): for the host and the tests.
+        String fly_button_text() const;
+        Dictionary get_departure() const { return get_selected_departure(); }
+        bool select_place(const String &name);
+        // A train's destination (the "To" picker of the station mode): its
+        // name and the ids of its platform tracks (rails/tracks.json).
+        String get_target_name() const;
+        PackedInt32Array get_target_tracks() const;
+        bool select_target(const String &name);
+        void select_track(int index);
+        void _on_track_selected(int index);
+        void refresh_targets();
         void _on_airport_selected(int index);
         void _on_airport_activated(int index);
         void _on_search_changed(const String &text);
@@ -88,6 +108,15 @@ namespace jsbgodot
         // threshold stripes (not on the grass before the pavement).
         static constexpr double SPAWN_PAST_THRESHOLD_M = 20.0;
         TypedArray<Dictionary> airports;
+        TypedArray<Dictionary> stations;
+        bool listing_stations = false;
+        Label *place_header = nullptr;
+        Label *details_header = nullptr;
+        Label *runway_label = nullptr;
+        Control *filter_row = nullptr;
+        Control *target_row = nullptr;
+        OptionButton *target_picker = nullptr;
+        void refresh_place_mode();
         Vector<Dictionary> filtered_airports;
         int selected_aircraft_idx = 0;
         int selected_vehicle_idx = -1; // >= 0: a vehicle is the selection, not an aircraft

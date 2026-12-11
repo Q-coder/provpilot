@@ -262,6 +262,10 @@ void VfrMap::_bind_methods()
     // SettingsStore so Settings > Map and the next Save show the same state.
     ADD_SIGNAL(MethodInfo("enabled_changed", PropertyInfo(Variant::BOOL, "enabled")));
     ClassDB::bind_method(D_METHOD("zoom_in"), &VfrMap::zoom_in);
+    ClassDB::bind_method(D_METHOD("set_overlay", "kind", "files", "labels"), &VfrMap::set_overlay);
+    ClassDB::bind_method(D_METHOD("set_overlay_route", "lv95_points"), &VfrMap::set_overlay_route);
+    ClassDB::bind_method(D_METHOD("get_overlay"), &VfrMap::get_overlay);
+    ClassDB::bind_method(D_METHOD("get_overlay_line_count"), &VfrMap::get_overlay_line_count);
     ClassDB::bind_method(D_METHOD("zoom_out"), &VfrMap::zoom_out);
     ClassDB::bind_method(D_METHOD("get_heading_rad"), &VfrMap::get_heading_rad);
     ClassDB::bind_method(D_METHOD("get_projected_px", "e", "n"), &VfrMap::get_projected_px);
@@ -2092,6 +2096,112 @@ Ref<Image> VfrMap::render_terrain_image(const PackedStringArray &terrain_paths, 
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 
+void VfrMap::add_overlay_line(OverlayLine &l)
+{
+    if (l.e.size() < 2)
+        return;
+    l.e0 = *std::min_element(l.e.begin(), l.e.end());
+    l.e1 = *std::max_element(l.e.begin(), l.e.end());
+    l.n0 = *std::min_element(l.n.begin(), l.n.end());
+    l.n1 = *std::max_element(l.n.begin(), l.n.end());
+    // by the grid cell of its middle: a redraw looks at the cells in view, not at a country's lines
+    overlay_span = std::max(overlay_span, std::max(l.e1 - l.e0, l.n1 - l.n0));
+    overlay_cells[overlay_cell((l.e0 + l.e1) * 0.5, (l.n0 + l.n1) * 0.5)].push_back((int)overlay_lines.size());
+    overlay_lines.push_back(std::move(l));
+}
+
+void VfrMap::set_overlay(const String &kind, const PackedStringArray &files, const PackedStringArray &labels)
+{
+    const int k = kind == "roads" ? 1 : (kind == "rails" ? 2 : 0);
+    const String key = kind + String("|") + String(",").join(files);
+    if (k == overlay_kind && key == overlay_key)
+        return;
+    overlay_kind = k;
+    overlay_key = key;
+    overlay_lines.clear();
+    overlay_cells.clear();
+    overlay_span = 0.0;
+    overlay_labels.clear();
+    overlay_route = PackedVector2Array();
+    for (int f = 0; k != 0 && f < files.size(); f++)
+    {
+        const Variant parsed = JSON::parse_string(FileAccess::get_file_as_string(files[f]));
+        if (parsed.get_type() != Variant::DICTIONARY)
+            continue;
+        const Dictionary doc = parsed;
+        if (k == 1)
+        {
+            const Array roads = doc.get("roads", Array());
+            for (int i = 0; i < roads.size(); i++)
+            {
+                const Dictionary r = roads[i];
+                const Array pts = r.get("pts", Array());
+                OverlayLine l;
+                l.rank = (int)(double)r.get("rank", 9);
+                for (int p = 0; p < pts.size(); p++)
+                {
+                    const Array q = pts[p];
+                    if (q.size() >= 2)
+                    {
+                        l.e.push_back(q[0]);
+                        l.n.push_back(q[1]);
+                    }
+                }
+                add_overlay_line(l);
+            }
+        }
+        else
+        {
+            const Dictionary tracks = doc.get("tracks", Dictionary());
+            const Dictionary cost = doc.get("cost", Dictionary());
+            const Array ids = tracks.keys();
+            for (int i = 0; i < ids.size(); i++)
+            {
+                const Array pts = Dictionary(tracks[ids[i]]).get("pts", Array());
+                OverlayLine l;
+                // a track that costs more than its length is a siding or a yard track
+                double len = 0.0;
+                for (int p = 0; p < pts.size(); p++)
+                {
+                    const Array q = pts[p];
+                    if (q.size() < 2)
+                        continue;
+                    if (!l.e.empty())
+                        len += std::hypot((double)q[0] - l.e.back(), (double)q[1] - l.n.back());
+                    l.e.push_back(q[0]);
+                    l.n.push_back(q[1]);
+                }
+                const Array cc = cost.get(ids[i], Array());
+                l.rank = (cc.size() == 2 && MIN((double)cc[0], (double)cc[1]) > len * 2.0) ? 1 : 0;
+                add_overlay_line(l);
+            }
+        }
+    }
+    for (int f = 0; k == 2 && f < labels.size(); f++)
+    {
+        const Variant parsed = JSON::parse_string(FileAccess::get_file_as_string(labels[f]));
+        if (parsed.get_type() != Variant::DICTIONARY)
+            continue;
+        const Array st = Dictionary(parsed).get("stations", Array());
+        for (int i = 0; i < st.size(); i++)
+        {
+            const Dictionary s = st[i];
+            OverlayLabel lb;
+            lb.e = s.get("e", 0.0);
+            lb.n = s.get("n", 0.0);
+            lb.text = s.get("name", "");
+            overlay_labels.push_back(lb);
+        }
+    }
+    request_redraw();
+}
+
+void VfrMap::set_overlay_route(const PackedVector2Array &lv95_points)
+{
+    overlay_route = lv95_points;
+    request_redraw();
+}
+
 void VfrMap::_draw()
 {
     const double total_w = frame_w + info_w();
@@ -2107,7 +2217,7 @@ void VfrMap::_draw()
     draw_rect(title, C_TITLE_BG);
     if (font.is_valid())
     {
-        draw_string(font, Vector2(8, 18), "VFR MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TITLE_TEXT);
+        draw_string(font, Vector2(8, 18), overlay_kind == 1 ? "ROAD MAP" : (overlay_kind == 2 ? "RAIL MAP" : "VFR MAP"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TITLE_TEXT);
         // terrain background on / off: a checkbox, labelled where the bar has room
         const Rect2 box(BG_BOX_X, 7.0, 12.0, 12.0);
         draw_rect(box, C_TITLE_TEXT, false, 1.0);
@@ -2341,6 +2451,77 @@ void VfrMap::draw_world(CanvasItem *ci)
             {
                 ci->draw_line(ca, cb, C_CANTON, 1.0, false);
             }
+        }
+    }
+
+    // Road / rail overlay: lines by class, thinner and fewer the wider the view.
+    if (overlay_kind != 0)
+    {
+        const double reach = view_reach_m();
+        const int max_rank = overlay_kind == 2 ? (view_m > 30000.0 ? 0 : 9) : (view_m > 60000.0 ? 1 : (view_m > 25000.0 ? 4 : (view_m > 8000.0 ? 9 : 99)));
+        static const Color ROAD_COLS[3] = {Color(0.95, 0.55, 0.15, 0.95), Color(0.98, 0.85, 0.30, 0.95), Color(1.0, 1.0, 1.0, 0.85)};
+        auto draw_poly = [&](const std::vector<double> &pe, const std::vector<double> &pn, const Color &col, double w) {
+            Vector2 a, b, ca, cb;
+            project(pe[0], pn[0], a);
+            for (size_t i = 1; i < pe.size(); i++)
+            {
+                project(pe[i], pn[i], b);
+                if (clip_segment_to_rect(a, b, map_area, ca, cb))
+                    ci->draw_line(ca, cb, col, w, true);
+                a = b;
+            }
+        };
+        auto draw_line_of = [&](const OverlayLine &l) {
+            if (l.rank > max_rank || l.e1 < vc_e - reach || l.e0 > vc_e + reach || l.n1 < vc_n - reach || l.n0 > vc_n + reach)
+                return;
+            if (overlay_kind == 1)
+                draw_poly(l.e, l.n, ROAD_COLS[l.rank <= 1 ? 0 : (l.rank <= 4 ? 1 : 2)], l.rank <= 1 ? 2.5 : (l.rank <= 4 ? 1.8 : 1.0));
+            else
+                draw_poly(l.e, l.n, l.rank == 0 ? Color(0.08, 0.08, 0.10, 0.95) : Color(0.25, 0.25, 0.28, 0.8), l.rank == 0 ? 1.8 : 1.0);
+        };
+        // the cells whose lines can reach into the view (a line is filed by its middle)
+        const double look = reach + overlay_span * 0.5;
+        const int64_t cx0 = (int64_t)std::floor((vc_e - look) / OVERLAY_CELL_M), cx1 = (int64_t)std::floor((vc_e + look) / OVERLAY_CELL_M);
+        const int64_t cy0 = (int64_t)std::floor((vc_n - look) / OVERLAY_CELL_M), cy1 = (int64_t)std::floor((vc_n + look) / OVERLAY_CELL_M);
+        if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > (int64_t)overlay_cells.size())
+        {
+            for (const OverlayLine &l : overlay_lines)
+                draw_line_of(l);
+        }
+        else
+        {
+            for (int64_t cx = cx0; cx <= cx1; cx++)
+                for (int64_t cy = cy0; cy <= cy1; cy++)
+                {
+                    const auto it = overlay_cells.find((cx << 32) ^ (cy & 0xffffffffLL));
+                    if (it == overlay_cells.end())
+                        continue;
+                    for (int i : it->second)
+                        draw_line_of(overlay_lines[i]);
+                }
+        }
+        if (overlay_route.size() >= 2)
+        {
+            Vector2 a, b, ca, cb;
+            project(overlay_route[0].x, overlay_route[0].y, a);
+            for (int i = 1; i < overlay_route.size(); i++)
+            {
+                project(overlay_route[i].x, overlay_route[i].y, b);
+                if (clip_segment_to_rect(a, b, map_area, ca, cb))
+                    ci->draw_line(ca, cb, Color(0.95, 0.15, 0.15, 0.95), 2.5, true);
+                a = b;
+            }
+        }
+        for (const OverlayLabel &lb : overlay_labels)
+        {
+            Vector2 sp;
+            project(lb.e, lb.n, sp);
+            if (!map_area.has_point(sp))
+                continue;
+            ci->draw_circle(sp, 3.5, Color(1, 1, 1, 0.95));
+            ci->draw_arc(sp, 3.5, 0, TAU, 12, Color(0.08, 0.08, 0.10), 1.5, true);
+            if (font.is_valid() && view_m <= 45000.0)
+                ci->draw_string(font, sp + Vector2(6, 4), lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.95));
         }
     }
 

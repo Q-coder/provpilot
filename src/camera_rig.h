@@ -119,6 +119,13 @@ namespace jsbgodot
         Vector3 orbit_offset() const;
         // orbit_offset() rotated into the local West-Up-North frame at the aircraft.
         Vector3 orbit_offset_world() const;
+        // WorldScenery (tunnel_floor_at): lets the outside cameras stay
+        // inside a tunnel while the aircraft / vehicle is in one.
+        void set_world(Object *p_world);
+        // `wanted` moved back towards `target` until it lies inside the tube
+        // `target` is in (over tunnel floor, under the springing of the
+        // vault); `wanted` itself when the target is not in a tunnel.
+        Vector3 confine(const Vector3 &target, const Vector3 &wanted) const;
 
         double get_orbit_yaw() const;     // degrees
         double get_orbit_pitch() const;   // degrees
@@ -156,6 +163,7 @@ namespace jsbgodot
         Camera3D *camera1 = nullptr;
         Camera3D *camera2 = nullptr;
         Node3D *ac_node = nullptr;
+        Object *world = nullptr;   // WorldScenery, for confine()
         Transform3D cockpit_base;
         Vector3 eye_offset;             // seat position vs the cfg default (camera axes, AC-local units)
         double cockpit_move_speed = 0.5; // units/s (0.5 m/s x model scale)

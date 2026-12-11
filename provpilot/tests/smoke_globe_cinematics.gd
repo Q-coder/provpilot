@@ -197,11 +197,30 @@ func _process(_delta: float) -> void:
 				check(app_ref._hud.get_intro_status_label() != null and app_ref._hud.get_intro_status_label().text != "" and app_ref._hud.get_intro_status_label().text != "Loading scenery",
 					"intro HUD shows the loading status while the destination loads (%s)" % (app_ref._hud.get_intro_status_label().text if app_ref._hud.get_intro_status_label() else "<none>"))
 				check(app_ref._intro_zoom.get_hold_at_end(), "zoom set to wait on the spot view until loading completes")
-				var ph: float = app_ref._loading_progress.get_overall_progress()
+				var ph: float = app_ref._loading_progress.get_intro_progress()
 				var want_px: float = app_ref._hud.get_intro_bar_bg().size.x * ph
 				check(ph >= 0.0 and ph <= 1.0 and absf(app_ref._hud.get_intro_bar().custom_minimum_size.x - want_px) <= 2.0,
-					"intro bar shows the overall loading progress (phase %d at %.2f, %.0f of %.0f px)" % [app_ref._loading_progress.get_phase(), ph, app_ref._hud.get_intro_bar().custom_minimum_size.x, app_ref._hud.get_intro_bar_bg().size.x])
+					"intro bar shows the intro loading progress (phase %d at %.2f, %.0f of %.0f px)" % [app_ref._loading_progress.get_phase(), ph, app_ref._hud.get_intro_bar().custom_minimum_size.x, app_ref._hud.get_intro_bar_bg().size.x])
 			check(app_ref._intro_zoom.is_playing(), "IntroZoom.is_playing() matches _intro_playing")
+			# The bar after the simulation runs: the camera's way down is
+			# its second half, so it is full ("Ready") only on arrival.
+			var lp := LoadingProgress.new()
+			lp.begin_fly_loading()
+			lp.begin_intro()
+			lp.update(5, 5, true, false, 0, 10)
+			var mid: float = lp.update_intro(0.3, false)
+			check(lp.is_complete() and absf(mid - 0.65) < 0.001 and lp.get_intro_status_text() != "Ready",
+				"intro bar not full while the camera still descends (%.2f, %s)" % [mid, lp.get_intro_status_text()])
+			check(absf(lp.update_intro(0.2, false) - mid) < 0.001, "intro bar never goes back")
+			var full: float = lp.update_intro(1.0, false)
+			check(absf(full - 1.0) < 0.001 and lp.get_intro_status_text() == "Ready",
+				"intro bar full and Ready once the camera arrived (%.2f, %s)" % [full, lp.get_intro_status_text()])
+			var lh := LoadingProgress.new()
+			lh.begin_fly_loading()
+			lh.begin_intro()
+			lh.update(0, 5, true, false, 0, 10)
+			var held: float = lh.update_intro(1.0, true)
+			check(held >= 0.5 and held < 1.0, "intro bar not full while the zoom waits for loading (%.2f)" % held)
 			check(
 				app_ref._intro_camera != null and app_ref._intro_camera.current,
 				"dedicated intro camera is the current camera in space view")

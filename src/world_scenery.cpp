@@ -48,6 +48,7 @@ void WorldScenery::_bind_methods()
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_sink_m"), "set_water_sink_m", "get_water_sink_m");
 	ClassDB::bind_method(D_METHOD("ground_height_below", "world_pos"), &WorldScenery::ground_height_below);
 	ClassDB::bind_method(D_METHOD("road_surface_at", "lat", "lon", "h_hint"), &WorldScenery::road_surface_at);
+	ClassDB::bind_method(D_METHOD("tunnel_floor_at", "lat", "lon", "h_hint"), &WorldScenery::tunnel_floor_at);
 	ClassDB::bind_method(D_METHOD("max_terrain_around", "e", "n", "true_heading_deg"), &WorldScenery::max_terrain_around);
 	ClassDB::bind_method(D_METHOD("count_loaded_ring", "e", "n", "radius_m"), &WorldScenery::count_loaded_ring);
 
@@ -209,6 +210,17 @@ Node *WorldScenery::road_manager_node() const
 	return rm;
 }
 
+double WorldScenery::tunnel_floor_at(double lat, double lon, double h_hint) const
+{
+	Node *rm = road_manager_node();
+	if (rm == nullptr || !rm->has_method("tunnel_floor_at"))
+	{
+		return NAN;
+	}
+	const Vector2 en = Geo::wgs84_to_lv95(lat, lon);
+	return rm->call("tunnel_floor_at", en.x, en.y, h_hint, ROAD_SURFACE_TOL_M);
+}
+
 double WorldScenery::road_surface_at(double lat, double lon, double h_hint) const
 {
 	Node *rm = road_manager_node();
@@ -248,6 +260,12 @@ double WorldScenery::ground_height_below(const Vector3 &world_pos) const
 	}
 	// the drawn ground is the top-most surface: pavement over terrain, a
 	// road ribbon over both (a ribbon sunk into a terrain bump stays below)
+	// inside a tunnel the roadway is the ground, whatever lies above it
+	const double tunnel = tunnel_floor_at(g.lat, g.lon, g.h);
+	if (!std::isnan(tunnel))
+	{
+		return tunnel;
+	}
 	const double ground = std::max(h + runway_lift_at(world_pos), -water_sink_m);   // the water, then the floor as the aircraft sinks
 	const double road = road_surface_at(g.lat, g.lon, g.h);
 	return std::isnan(road) ? ground : std::max(ground, road);

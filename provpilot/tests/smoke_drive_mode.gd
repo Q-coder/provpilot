@@ -47,7 +47,7 @@ func _test_welcome() -> void:
 	check(vl != null, "a VehicleList sits in the welcome screen")
 	if vl == null:
 		return
-	check(vl.item_count == 2 and vl.get_item_text(0).contains("car") and vl.get_item_text(1).contains("Re 4/4"), "it lists the car and the locomotive: %s" % [range(vl.item_count).map(func(i): return vl.get_item_text(i))])
+	check(vl.item_count == 4 and vl.get_item_text(0).contains("car") and vl.get_item_text(1).contains("Re 4/4") and vl.get_item_text(2).contains("Re 450") and vl.get_item_text(3).contains("641"), "it lists the car and the three trains: %s" % [range(vl.item_count).map(func(i): return vl.get_item_text(i))])
 	check(screen.get_selected_aircraft_id() == "c172p" and not screen.is_vehicle_selected(), "the default selection is still the first aircraft")
 	vl.select(0)
 	screen._on_vehicle_selected(0)
@@ -70,7 +70,7 @@ func _test_welcome() -> void:
 
 func _test_configs() -> void:
 	print("== vehicle configs")
-	for id in ["car", "re44"]:
+	for id in ["car", "re44", "re450", "br641"]:
 		var cfg := AircraftConfig.load_for_aircraft(id)
 		check(cfg.is_loaded(), "%s/aircraft.cfg loads" % id)
 		check(cfg.get_string("vehicle", "kind", "") in ["car", "train"], "%s has a [vehicle] kind (%s)" % [id, cfg.get_string("vehicle", "kind", "")])
@@ -80,7 +80,7 @@ func _test_configs() -> void:
 	var rig := AircraftRig.new()
 	check(rig.load_config("car") and rig.is_vehicle() and rig.get_vehicle_kind() == "car", "AircraftRig sees the car as a vehicle")
 	var p: Dictionary = rig.get_vehicle_params()
-	check(absf(float(p.get("wheelbase_m", 0.0)) - 2.2) < 0.01 and float(p.get("max_speed_kmh", 0.0)) == 120.0, "vehicle params come from the cfg: %s" % [p])
+	check(absf(float(p.get("wheelbase_m", 0.0)) - 1.7) < 0.01 and float(p.get("max_speed_kmh", 0.0)) == 120.0, "vehicle params come from the cfg: %s" % [p])
 	check(rig.load_config("c172p") and not rig.is_vehicle(), "the Cessna is not a vehicle")
 
 

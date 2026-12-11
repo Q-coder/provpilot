@@ -1,0 +1,2042 @@
+{
+ "frame": "Blender: metres, Z up, heading in degrees CCW from +X; the GLBs are Y up (glTF), so x, y, z here is x, z, -y there",
+ "traffic": "right",
+ "sections": {
+  "urban": {
+   "half_pavement": 3.0,
+   "half_width": 6.8
+  },
+  "country": {
+   "half_pavement": 3.25,
+   "half_width": 5.75
+  },
+  "motorway": {
+   "half_pavement": 11.75,
+   "half_width": 12.25
+  },
+  "motorway_bridge": {
+   "half_pavement": 11.75,
+   "half_width": 13.05
+  },
+  "ramp": {
+   "half_pavement": 2.5,
+   "half_width": 2.5
+  }
+ },
+ "styles": {
+  "motorway": {
+   "lanes": 4,
+   "lane_w": 3.75,
+   "band": 15.0,
+   "ml": 0.5,
+   "mr": 0.5,
+   "edge": true,
+   "out_l": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "ramp": {
+   "lanes": 2,
+   "lane_w": 3.5,
+   "band": 7.0,
+   "ml": 0.25,
+   "mr": 0.25,
+   "edge": true,
+   "out_l": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "main": {
+   "lanes": 2,
+   "lane_w": 3.25,
+   "band": 6.5,
+   "ml": 0.25,
+   "mr": 0.25,
+   "edge": true,
+   "out_l": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "country": {
+   "lanes": 2,
+   "lane_w": 3.0,
+   "band": 6.0,
+   "ml": 0.25,
+   "mr": 0.25,
+   "edge": true,
+   "out_l": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "minor": {
+   "lanes": 2,
+   "lane_w": 2.75,
+   "band": 5.5,
+   "ml": 0.25,
+   "mr": 0.25,
+   "edge": false,
+   "out_l": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     2.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "lane": {
+   "lanes": 2,
+   "lane_w": 2.5,
+   "band": 5.0,
+   "ml": 0.0,
+   "mr": 0.0,
+   "edge": false,
+   "out_l": [
+    [
+     1.0,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     1.0,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "service": {
+   "lanes": 2,
+   "lane_w": 1.75,
+   "band": 3.5,
+   "ml": 0.0,
+   "mr": 0.0,
+   "edge": false,
+   "out_l": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ],
+   "out_r": [
+    [
+     0.5,
+     "Grass",
+     0.0
+    ]
+   ]
+  },
+  "urban": {
+   "lanes": 2,
+   "lane_w": 3.0,
+   "band": 6.0,
+   "ml": 0.0,
+   "mr": 0.0,
+   "edge": false,
+   "out_l": [
+    [
+     0.15,
+     "Kerb",
+     0.12
+    ],
+    [
+     1.6500000000000001,
+     "Sidewalk",
+     0.12
+    ]
+   ],
+   "out_r": [
+    [
+     0.15,
+     "Kerb",
+     0.12
+    ],
+    [
+     1.6500000000000001,
+     "Sidewalk",
+     0.12
+    ]
+   ]
+  },
+  "residential": {
+   "lanes": 2,
+   "lane_w": 2.75,
+   "band": 5.5,
+   "ml": 0.0,
+   "mr": 0.0,
+   "edge": false,
+   "out_l": [
+    [
+     0.15,
+     "Kerb",
+     0.12
+    ],
+    [
+     1.6500000000000001,
+     "Sidewalk",
+     0.12
+    ]
+   ],
+   "out_r": [
+    [
+     0.15,
+     "Kerb",
+     0.12
+    ],
+    [
+     1.6500000000000001,
+     "Sidewalk",
+     0.12
+    ]
+   ]
+  }
+ },
+ "elements": {
+  "RW_Straight_Urban": {
+   "glb": "glb/RW_Straight_Urban.glb",
+   "bounds": [
+    [
+     -25.0,
+     -6.8,
+     -0.3
+    ],
+    [
+     25.0,
+     6.8,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "urban"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "urban"
+    }
+   ]
+  },
+  "RW_Straight_Country": {
+   "glb": "glb/RW_Straight_Country.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.75,
+     -0.3
+    ],
+    [
+     25.0,
+     5.75,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Straight_Motorway": {
+   "glb": "glb/RW_Straight_Motorway.glb",
+   "bounds": [
+    [
+     -25.0,
+     -12.25,
+     -0.3
+    ],
+    [
+     25.0,
+     12.25,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "motorway"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "motorway"
+    }
+   ]
+  },
+  "RW_Straight_Motorway_Bridge": {
+   "glb": "glb/RW_Straight_Motorway_Bridge.glb",
+   "bounds": [
+    [
+     -25.0,
+     -13.05,
+     0.0
+    ],
+    [
+     25.0,
+     13.05,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      6.7
+     ],
+     "heading": 180.0,
+     "section": "motorway_bridge"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      6.7
+     ],
+     "heading": 0.0,
+     "section": "motorway_bridge"
+    }
+   ]
+  },
+  "RW_Curve_Urban": {
+   "glb": "glb/RW_Curve_Urban.glb",
+   "bounds": [
+    [
+     0.0,
+     -6.8,
+     -0.3
+    ],
+    [
+     26.8,
+     20.0,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "urban"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      20.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "urban"
+    }
+   ]
+  },
+  "RW_Curve_Country": {
+   "glb": "glb/RW_Curve_Country.glb",
+   "bounds": [
+    [
+     0.0,
+     -5.75,
+     -0.3
+    ],
+    [
+     35.75,
+     30.0,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "b",
+     "pos": [
+      30.0,
+      30.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Curve_Motorway": {
+   "glb": "glb/RW_Curve_Motorway.glb",
+   "bounds": [
+    [
+     -0.001,
+     -12.25,
+     -0.3
+    ],
+    [
+     87.25,
+     75.001,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "motorway"
+    },
+    {
+     "name": "b",
+     "pos": [
+      75.0,
+      75.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "motorway"
+    }
+   ]
+  },
+  "RW_Cross_Urban": {
+   "glb": "glb/RW_Cross_Urban.glb",
+   "bounds": [
+    [
+     -25.0,
+     -25.0,
+     -0.3
+    ],
+    [
+     25.0,
+     25.0,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "urban"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      -25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "urban"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      0.0,
+      25.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "urban"
+    },
+    {
+     "name": "leg3",
+     "pos": [
+      0.0,
+      -25.0,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "urban"
+    }
+   ]
+  },
+  "RW_Cross_Country": {
+   "glb": "glb/RW_Cross_Country.glb",
+   "bounds": [
+    [
+     -25.0,
+     -25.0,
+     -0.3
+    ],
+    [
+     25.0,
+     25.0,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      -25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      0.0,
+      25.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    },
+    {
+     "name": "leg3",
+     "pos": [
+      0.0,
+      -25.0,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_T_Urban": {
+   "glb": "glb/RW_T_Urban.glb",
+   "bounds": [
+    [
+     -25.0,
+     -6.8,
+     -0.3
+    ],
+    [
+     25.0,
+     25.0,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "urban"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      -25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "urban"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      0.0,
+      25.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "urban"
+    }
+   ]
+  },
+  "RW_T_Country": {
+   "glb": "glb/RW_T_Country.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.75,
+     -0.3
+    ],
+    [
+     25.0,
+     25.0,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      -25.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      0.0,
+      25.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Roundabout_S": {
+   "glb": "glb/RW_Roundabout_S.glb",
+   "bounds": [
+    [
+     -34.5,
+     -34.5,
+     -0.3
+    ],
+    [
+     34.5,
+     34.5,
+     0.15
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      34.5,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      0.0,
+      34.5,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      -34.5,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "leg3",
+     "pos": [
+      -0.0,
+      -34.5,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Roundabout_M": {
+   "glb": "glb/RW_Roundabout_M.glb",
+   "bounds": [
+    [
+     -47.0,
+     -47.0,
+     -0.3
+    ],
+    [
+     47.0,
+     47.0,
+     0.15
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      47.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      0.0,
+      47.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      -47.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "leg3",
+     "pos": [
+      -0.0,
+      -47.0,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Roundabout_L": {
+   "glb": "glb/RW_Roundabout_L.glb",
+   "bounds": [
+    [
+     -62.0,
+     -62.0,
+     -0.3
+    ],
+    [
+     62.0,
+     62.0,
+     0.15
+    ]
+   ],
+   "ports": [
+    {
+     "name": "leg0",
+     "pos": [
+      62.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "leg1",
+     "pos": [
+      0.0,
+      62.0,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "country"
+    },
+    {
+     "name": "leg2",
+     "pos": [
+      -62.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "leg3",
+     "pos": [
+      -0.0,
+      -62.0,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "country"
+    }
+   ]
+  },
+  "RW_Overpass_Motorway": {
+   "glb": "glb/RW_Overpass_Motorway.glb",
+   "bounds": [
+    [
+     -25.0,
+     -25.0,
+     -0.3
+    ],
+    [
+     25.0,
+     25.0,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "low_a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "country"
+    },
+    {
+     "name": "low_b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "country"
+    },
+    {
+     "name": "up_a",
+     "pos": [
+      0,
+      -25.0,
+      6.7
+     ],
+     "heading": 270.0,
+     "section": "motorway_bridge"
+    },
+    {
+     "name": "up_b",
+     "pos": [
+      0,
+      25.0,
+      6.7
+     ],
+     "heading": 90.0,
+     "section": "motorway_bridge"
+    }
+   ]
+  },
+  "RW_Ramp_Loop": {
+   "glb": "glb/RW_Ramp_Loop.glb",
+   "bounds": [
+    [
+     -27.5,
+     -2.5,
+     -0.9
+    ],
+    [
+     27.5,
+     52.5,
+     7.5
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "ramp"
+    },
+    {
+     "name": "b",
+     "pos": [
+      -25.0,
+      25.0,
+      6.7
+     ],
+     "heading": 270.0,
+     "section": "ramp"
+    }
+   ]
+  },
+  "RW_Ramp_Flyover": {
+   "glb": "glb/RW_Ramp_Flyover.glb",
+   "bounds": [
+    [
+     -0.004,
+     -2.5,
+     -0.9
+    ],
+    [
+     102.5,
+     80.007,
+     7.5
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.086,
+     "section": "ramp"
+    },
+    {
+     "name": "b",
+     "pos": [
+      100.0,
+      80.0,
+      6.7
+     ],
+     "heading": 89.857,
+     "section": "ramp"
+    }
+   ]
+  },
+  "RW_Ramp_Entry": {
+   "glb": "glb/RW_Ramp_Entry.glb",
+   "bounds": [
+    [
+     -0.0,
+     -17.25,
+     -0.3
+    ],
+    [
+     350.0,
+     12.25,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "motorway"
+    },
+    {
+     "name": "b",
+     "pos": [
+      350.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "motorway"
+    },
+    {
+     "name": "ramp",
+     "pos": [
+      0.0,
+      -14.75,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "ramp"
+    }
+   ]
+  },
+  "RW_Ramp_Exit": {
+   "glb": "glb/RW_Ramp_Exit.glb",
+   "bounds": [
+    [
+     0.0,
+     -17.25,
+     -0.3
+    ],
+    [
+     300.0,
+     12.25,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "motorway"
+    },
+    {
+     "name": "b",
+     "pos": [
+      300.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "motorway"
+    },
+    {
+     "name": "ramp",
+     "pos": [
+      300.0,
+      -14.75,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "ramp"
+    }
+   ]
+  },
+  "RW_Streetlight": {
+   "glb": "glb/RW_Streetlight.glb",
+   "bounds": [
+    [
+     -0.35,
+     -0.35,
+     0.0
+    ],
+    [
+     0.35,
+     3.15,
+     9.05
+    ]
+   ],
+   "ports": []
+  },
+  "RW_TrafficLight": {
+   "glb": "glb/RW_TrafficLight.glb",
+   "bounds": [
+    [
+     -0.3,
+     -0.3,
+     0.0
+    ],
+    [
+     0.3,
+     4.05,
+     6.0
+    ]
+   ],
+   "ports": []
+  },
+  "RW_Guardrail_Straight": {
+   "glb": "glb/RW_Guardrail_Straight.glb",
+   "bounds": [
+    [
+     -25.0,
+     -0.07,
+     -0.05
+    ],
+    [
+     25.0,
+     0.07,
+     0.8
+    ]
+   ],
+   "ports": []
+  },
+  "RW_Barrier_TWC": {
+   "glb": "glb/RW_Barrier_TWC.glb",
+   "bounds": [
+    [
+     -25.0,
+     -0.4,
+     0.0
+    ],
+    [
+     25.0,
+     0.4,
+     0.8
+    ]
+   ],
+   "ports": []
+  },
+  "RW_Bridge_Pier": {
+   "glb": "glb/RW_Bridge_Pier.glb",
+   "bounds": [
+    [
+     -1.1,
+     -4.5,
+     0.0
+    ],
+    [
+     1.1,
+     4.5,
+     5.6
+    ]
+   ],
+   "ports": []
+  },
+  "RW_Zebra": {
+   "glb": "glb/RW_Zebra.glb",
+   "bounds": [
+    [
+     -10.0,
+     -6.8,
+     -0.3
+    ],
+    [
+     10.0,
+     6.8,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -10,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "urban"
+    },
+    {
+     "name": "b",
+     "pos": [
+      10,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "urban"
+    }
+   ]
+  },
+  "RW_Straight_Carriageway_2": {
+   "glb": "glb/RW_Straight_Carriageway_2.glb",
+   "bounds": [
+    [
+     -25.0,
+     -6.0,
+     -0.3
+    ],
+    [
+     25.0,
+     6.0,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Carriageway_2"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Carriageway_2"
+    }
+   ]
+  },
+  "RW_Straight_Carriageway_3": {
+   "glb": "glb/RW_Straight_Carriageway_3.glb",
+   "bounds": [
+    [
+     -25.0,
+     -7.875,
+     -0.3
+    ],
+    [
+     25.0,
+     7.875,
+     0.8
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Carriageway_3"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Carriageway_3"
+    }
+   ]
+  },
+  "RW_Straight_Ramp": {
+   "glb": "glb/RW_Straight_Ramp.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.0,
+     -0.3
+    ],
+    [
+     25.0,
+     3.0,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Ramp"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Ramp"
+    }
+   ]
+  },
+  "RW_Straight_Ramp_2": {
+   "glb": "glb/RW_Straight_Ramp_2.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.25,
+     -0.3
+    ],
+    [
+     25.0,
+     4.25,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Ramp_2"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Ramp_2"
+    }
+   ]
+  },
+  "RW_Straight_Main": {
+   "glb": "glb/RW_Straight_Main.glb",
+   "bounds": [
+    [
+     -25.0,
+     -6.0,
+     -0.3
+    ],
+    [
+     25.0,
+     6.0,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Main"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Main"
+    }
+   ]
+  },
+  "RW_Straight_Main_4": {
+   "glb": "glb/RW_Straight_Main_4.glb",
+   "bounds": [
+    [
+     -25.0,
+     -9.25,
+     -0.3
+    ],
+    [
+     25.0,
+     9.25,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Main_4"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Main_4"
+    }
+   ]
+  },
+  "RW_Straight_Minor": {
+   "glb": "glb/RW_Straight_Minor.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.5,
+     -0.3
+    ],
+    [
+     25.0,
+     5.5,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Minor"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Minor"
+    }
+   ]
+  },
+  "RW_Straight_Lane": {
+   "glb": "glb/RW_Straight_Lane.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.5,
+     -0.3
+    ],
+    [
+     25.0,
+     3.5,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Lane"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Lane"
+    }
+   ]
+  },
+  "RW_Straight_Service": {
+   "glb": "glb/RW_Straight_Service.glb",
+   "bounds": [
+    [
+     -25.0,
+     -2.25,
+     -0.3
+    ],
+    [
+     25.0,
+     2.25,
+     0.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Service"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Service"
+    }
+   ]
+  },
+  "RW_Straight_Residential": {
+   "glb": "glb/RW_Straight_Residential.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.55,
+     -0.3
+    ],
+    [
+     25.0,
+     4.55,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Residential"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Residential"
+    }
+   ]
+  },
+  "RW_Straight_Urban_Oneway": {
+   "glb": "glb/RW_Straight_Urban_Oneway.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.55,
+     -0.3
+    ],
+    [
+     25.0,
+     3.55,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Urban_Oneway"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Urban_Oneway"
+    }
+   ]
+  },
+  "RW_Straight_Urban_NoSidewalk": {
+   "glb": "glb/RW_Straight_Urban_NoSidewalk.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.65,
+     -0.3
+    ],
+    [
+     25.0,
+     3.65,
+     0.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Straight_Urban_NoSidewalk"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Straight_Urban_NoSidewalk"
+    }
+   ]
+  },
+  "RW_Straight_Country_Bridge": {
+   "glb": "glb/RW_Straight_Country_Bridge.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.05,
+     0.0
+    ],
+    [
+     25.0,
+     4.05,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      6.7
+     ],
+     "heading": 180.0,
+     "section": "Straight_Country_Bridge"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      6.7
+     ],
+     "heading": 0.0,
+     "section": "Straight_Country_Bridge"
+    }
+   ]
+  },
+  "RW_Straight_Urban_Bridge": {
+   "glb": "glb/RW_Straight_Urban_Bridge.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.8,
+     0.0
+    ],
+    [
+     25.0,
+     3.8,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      6.7
+     ],
+     "heading": 180.0,
+     "section": "Straight_Urban_Bridge"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      6.7
+     ],
+     "heading": 0.0,
+     "section": "Straight_Urban_Bridge"
+    }
+   ]
+  },
+  "RW_Tunnel_Motorway_2": {
+   "glb": "glb/RW_Tunnel_Motorway_2.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.85,
+     -1.0
+    ],
+    [
+     25.0,
+     5.85,
+     6.12
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Motorway_2"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Motorway_2"
+    }
+   ]
+  },
+  "RW_Tunnel_Motorway_3": {
+   "glb": "glb/RW_Tunnel_Motorway_3.glb",
+   "bounds": [
+    [
+     -25.0,
+     -7.725,
+     -1.0
+    ],
+    [
+     25.0,
+     7.725,
+     7.02
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Motorway_3"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Motorway_3"
+    }
+   ]
+  },
+  "RW_Tunnel_Main": {
+   "glb": "glb/RW_Tunnel_Main.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.1,
+     -1.0
+    ],
+    [
+     25.0,
+     5.1,
+     6.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Main"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Main"
+    }
+   ]
+  },
+  "RW_Tunnel_Ramp": {
+   "glb": "glb/RW_Tunnel_Ramp.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.1,
+     -1.0
+    ],
+    [
+     25.0,
+     4.1,
+     6.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Ramp"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Ramp"
+    }
+   ]
+  },
+  "RW_Tunnel_Portal_Motorway_2": {
+   "glb": "glb/RW_Tunnel_Portal_Motorway_2.glb",
+   "bounds": [
+    [
+     -20.0,
+     -8.25,
+     -1.0
+    ],
+    [
+     20.0,
+     8.25,
+     7.72
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Portal_Motorway_2"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Portal_Motorway_2"
+    }
+   ]
+  },
+  "RW_Tunnel_Portal_Motorway_3": {
+   "glb": "glb/RW_Tunnel_Portal_Motorway_3.glb",
+   "bounds": [
+    [
+     -20.0,
+     -10.125,
+     -1.0
+    ],
+    [
+     20.0,
+     10.125,
+     8.62
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Portal_Motorway_3"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Portal_Motorway_3"
+    }
+   ]
+  },
+  "RW_Tunnel_Portal_Main": {
+   "glb": "glb/RW_Tunnel_Portal_Main.glb",
+   "bounds": [
+    [
+     -20.0,
+     -7.5,
+     -1.0
+    ],
+    [
+     20.0,
+     7.5,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Portal_Main"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Portal_Main"
+    }
+   ]
+  },
+  "RW_Tunnel_Portal_Ramp": {
+   "glb": "glb/RW_Tunnel_Portal_Ramp.glb",
+   "bounds": [
+    [
+     -20.0,
+     -6.5,
+     -1.0
+    ],
+    [
+     20.0,
+     6.5,
+     7.6
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "Tunnel_Portal_Ramp"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "Tunnel_Portal_Ramp"
+    }
+   ]
+  }
+ }
+}

@@ -965,6 +965,7 @@ void SettingsStore::apply_scenery_sources(Node *scenery3d, Node *vegetation, Nod
         { "buildings", &building_paths },
         { "water", &water_paths },
         { "roads", &road_paths },
+        { "rails", &road_paths }, // the railways are tiles of the same kind in their own directory (scripts/railnet)
         { "vegetation", &vegetation_paths },
         { "map", &map_paths },
     };
@@ -1019,6 +1020,11 @@ void SettingsStore::apply_scenery_sources(Node *scenery3d, Node *vegetation, Nod
     }
     if (vegetation != nullptr)
     {
+        if (_has_property(vegetation, "terrain_hole_paths"))
+        {
+            // no trees where a road bake cut the terrain out over a tunnel
+            vegetation->set("terrain_hole_paths", road_paths);
+        }
         vegetation->set("vegetation_paths", vegetation_paths);
     }
 

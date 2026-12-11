@@ -60,6 +60,7 @@ void FlightHud::_bind_methods()
 	ClassDB::bind_method(D_METHOD("set_intro_status", "text"), &FlightHud::set_intro_status);
 	ClassDB::bind_method(D_METHOD("set_intro_bar", "frac"), &FlightHud::set_intro_bar);
 	ClassDB::bind_method(D_METHOD("update_intro", "distance_m"), &FlightHud::update_intro);
+	ClassDB::bind_method(D_METHOD("update_position", "world_pos"), &FlightHud::update_position);
 	ClassDB::bind_method(D_METHOD("get_intro_hud"), &FlightHud::get_intro_hud);
 	ClassDB::bind_method(D_METHOD("get_intro_dist_label"), &FlightHud::get_intro_dist_label);
 	ClassDB::bind_method(D_METHOD("get_intro_status_label"), &FlightHud::get_intro_status_label);
@@ -350,7 +351,13 @@ void FlightHud::update(Object *p_jsb)
 		// JSBSim runs at the true location: psi IS the true heading.
 		heading_label->set_text("Heading: " + rounded(fdm->get_heading()));
 	}
-	const Vector3 pos = fdm->get_godot_position(); // ECEF metres
+	update_position(fdm->get_godot_position()); // ECEF metres
+}
+
+// The position rows (ECEF, Swiss grid, latitude / longitude) from a world
+// position: update() feeds the flight model's, a driven vehicle its node's.
+void FlightHud::update_position(const Vector3 &pos)
+{
 	if (ecef_label != nullptr)
 	{
 		char buf[96];

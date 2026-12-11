@@ -9,6 +9,7 @@
 #include "cockpit_controls.h"
 #include "slew_mode.h"
 #include "drive_mode.h"
+#include "rail_traffic.h"
 #include "intro_zoom.h"
 #include "engine_sound.h"
 #include "terrain_elevation.h"
@@ -79,6 +80,7 @@ void initialize_gojsb_module(ModuleInitializationLevel p_level)
 	ClassDB::register_class<CockpitControls>();
 	ClassDB::register_class<SlewMode>();
 	ClassDB::register_class<DriveMode>();
+	ClassDB::register_class<RailTraffic>();
 	ClassDB::register_class<IntroZoom>();
 	ClassDB::register_class<EngineSound>();
 	ClassDB::register_class<TerrainElevation>();

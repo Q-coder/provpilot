@@ -50,6 +50,9 @@ namespace jsbgodot
 
         Node *load_from_disk(const String &aircraft_id, const String &rel_path) const;
         Node *load_from_resource(const String &res_path) const;
+
+    public:
+        // The fitting transform of a cfg's [model] section (also RailTraffic's locomotive).
         static Transform3D model_transform(const Ref<AircraftConfig> &cfg);
     };
 

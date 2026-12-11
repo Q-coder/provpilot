@@ -19,6 +19,10 @@ void LoadingProgress::_bind_methods()
 	ClassDB::bind_method(D_METHOD("get_phase_progress"), &LoadingProgress::get_phase_progress);
 	ClassDB::bind_method(D_METHOD("get_phase"), &LoadingProgress::get_phase);
 	ClassDB::bind_method(D_METHOD("get_overall_progress"), &LoadingProgress::get_overall_progress);
+	ClassDB::bind_method(D_METHOD("begin_intro"), &LoadingProgress::begin_intro);
+	ClassDB::bind_method(D_METHOD("update_intro", "zoom_progress", "loading"), &LoadingProgress::update_intro);
+	ClassDB::bind_method(D_METHOD("get_intro_progress"), &LoadingProgress::get_intro_progress);
+	ClassDB::bind_method(D_METHOD("get_intro_status_text"), &LoadingProgress::get_intro_status_text);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_SCENERY", PHASE_SCENERY);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_FDM_INIT", PHASE_FDM_INIT);
 	ClassDB::bind_integer_constant("LoadingProgress", "Phase", "PHASE_STABILIZE", PHASE_STABILIZE);
@@ -140,6 +144,44 @@ double LoadingProgress::update(int loaded, int total, bool is_fly_loading, bool 
 	_overall = std::max(_overall, std::min(overall, 1.0));
 
 	return progress;
+}
+
+void LoadingProgress::begin_intro()
+{
+	_intro = 0.0;
+	_intro_status = "Loading scenery...";
+}
+
+double LoadingProgress::update_intro(double zoom_progress, bool loading)
+{
+	// Half the bar is the loading phases, half the camera's way down: the
+	// sum never goes back and is full exactly when both are done, which is
+	// when the intro hands over. The streamer's queue is no measure here:
+	// it holds the far panorama (thousands of tiles, minutes of work) and
+	// the moving camera keeps refilling it.
+	static const double loading_share = 0.5;
+	const double zoom = std::max(0.0, std::min(zoom_progress, 1.0));
+	const double load = loading ? std::min(_overall, 1.0) : 1.0;
+	_intro = std::max(_intro, loading_share * load + (1.0 - loading_share) * zoom);
+	if (loading)
+	{
+		_intro_status = _status_text;
+	}
+	else
+	{
+		_intro_status = zoom < 1.0 ? "Loading scenery..." : "Ready";
+	}
+	return _intro;
+}
+
+double LoadingProgress::get_intro_progress() const
+{
+	return _intro;
+}
+
+String LoadingProgress::get_intro_status_text() const
+{
+	return _intro_status;
 }
 
 String LoadingProgress::get_status_text() const

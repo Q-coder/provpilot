@@ -1,6 +1,8 @@
 #ifndef RUNWAYS_H
 #define RUNWAYS_H
 
+#include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -76,6 +78,7 @@ namespace jsbgodot
         int get_taxiway_count() const;
         int get_apron_count() const;
         int get_light_count() const;
+        int get_fixture_count() const { return fixture_count; }
         static double get_surface_lift_m();
         static double get_taxi_lift_m();
         static double get_apron_lift_m();
@@ -106,6 +109,9 @@ namespace jsbgodot
         static constexpr double APPROACH_SHORT_M = 420.0;
         static constexpr double TAXI_CENTRE_SPACING_M = 15.0;
         static constexpr double TAXI_EDGE_SPACING_M = 30.0;
+        static constexpr double TAXI_EDGE_LAMP_M = 0.30;     // the lamp's height in its fitting
+        static constexpr double FIXTURE_RANGE_M = 1200.0;
+        static constexpr double FIXTURE_CELL_M = 256.0;
         static constexpr double PAPI_DISTANCE_M = 300.0;
         static constexpr double PAPI_OFFSET_M = 15.0;
         static constexpr double PAPI_UNIT_SPACING_M = 9.0;
@@ -132,6 +138,7 @@ namespace jsbgodot
         {
             PackedVector3Array verts;
             PackedFloat32Array c0, c1, c2;
+            PackedVector3Array fixtures;    // where an elevated taxiway edge light stands (its foot)
             void add(const Vector3 &p, const Color &a, const Color &b, const Vector2 &axis, int mode, double size = 1.0, double papi_deg = 0.0);
             int size() const { return verts.size(); }
         };
@@ -159,6 +166,15 @@ namespace jsbgodot
         Ref<ShaderMaterial> material;
         Ref<Shader> light_shader;
         Ref<ShaderMaterial> light_material;
+        // The elevated taxiway edge light as a body: a low poly fitting
+        // (frangible yellow post, clamp ring, blue dome; the profile of
+        // scripts/rail_kit/generate_taxi_light.py) instanced at every edge
+        // light, in cells that are drawn within FIXTURE_RANGE_M.
+        Ref<ArrayMesh> fixture_mesh;
+        Ref<StandardMaterial3D> fixture_body_mat, fixture_dome_mat;
+        int fixture_count = 0;
+        void ensure_fixture_mesh();
+        void add_fixtures(Node3D *parent, const PackedVector3Array &feet);
         Dictionary merged;
         HashMap<String, Node3D *> airport_nodes;
         HashMap<String, Vector3> airport_ecef;

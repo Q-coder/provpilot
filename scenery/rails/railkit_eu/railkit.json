@@ -1,0 +1,1543 @@
+{
+ "frame": "Blender: metres, Z up, Z = 0 is the sleeper top, heading in degrees CCW from +X; the GLBs are Y up (glTF), so x, y, z here is x, z, -y there",
+ "sections": {
+  "single": {
+   "tracks": [
+    0.0
+   ]
+  },
+  "double": {
+   "tracks": [
+    1.9,
+    -1.9
+   ]
+  },
+  "main": {
+   "road": 7.0
+  }
+ },
+ "dimensions": {
+  "GAUGE": 1.435,
+  "RAIL_H": 0.172,
+  "SLEEPER_L": 2.6,
+  "SLEEPER_PITCH": 0.6,
+  "BED_HALF": 1.9,
+  "TRACK_SPACING": 3.8,
+  "WIRE_Z": 5.4719999999999995,
+  "MAST_OFF": 3.0,
+  "MAST_SPAN": 50.0,
+  "PLAT_Z": 0.722,
+  "PLAT_EDGE": 1.65,
+  "TUN_HALF": 2.9,
+  "TUN_WALL_H": 3.6,
+  "TUN_RISE": 2.9,
+  "DECK_HALF": 2.65,
+  "DECK_Z": 8.0
+ },
+ "turnouts": {
+  "EW_300": [
+   300.0,
+   9.0
+  ],
+  "EW_185": [
+   185.0,
+   9.0
+  ],
+  "EW_500": [
+   500.0,
+   12.0
+  ]
+ },
+ "elements": {
+  "RR_Straight_Single": {
+   "glb": "glb/RR_Straight_Single.glb",
+   "bounds": [
+    [
+     -25.0,
+     -2.65,
+     -0.6
+    ],
+    [
+     25.0,
+     3.35,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Straight_Double": {
+   "glb": "glb/RR_Straight_Double.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.25,
+     -0.6
+    ],
+    [
+     25.0,
+     5.25,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Straight_Single_Plain": {
+   "glb": "glb/RR_Straight_Single_Plain.glb",
+   "bounds": [
+    [
+     -25.0,
+     -2.65,
+     -0.5
+    ],
+    [
+     25.0,
+     2.65,
+     0.172
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Curve_Single_R300": {
+   "glb": "glb/RR_Curve_Single_R300.glb",
+   "bounds": [
+    [
+     -0.007,
+     -2.65,
+     -0.6
+    ],
+    [
+     78.325,
+     12.784,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      77.6457,
+      10.2223,
+      0.0
+     ],
+     "heading": 15.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Curve_Double_R300": {
+   "glb": "glb/RR_Curve_Double_R300.glb",
+   "bounds": [
+    [
+     -0.007,
+     -4.611,
+     -0.6
+    ],
+    [
+     78.817,
+     14.619,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      77.6457,
+      10.2223,
+      0.0
+     ],
+     "heading": 15.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Curve_Single_R190": {
+   "glb": "glb/RR_Curve_Single_R190.glb",
+   "bounds": [
+    [
+     -0.008,
+     -2.65,
+     -0.6
+    ],
+    [
+     96.318,
+     27.754,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      95.0,
+      25.4552,
+      0.0
+     ],
+     "heading": 30.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Curve_Double_R600": {
+   "glb": "glb/RR_Curve_Double_R600.glb",
+   "bounds": [
+    [
+     -0.006,
+     -4.937,
+     -0.6
+    ],
+    [
+     78.904,
+     9.645,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      78.3157,
+      5.1331,
+      0.0
+     ],
+     "heading": 7.5,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Switch_L_300": {
+   "glb": "glb/RR_Switch_L_300.glb",
+   "bounds": [
+    [
+     -0.006,
+     -3.35,
+     -0.6
+    ],
+    [
+     33.524,
+     4.48,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      33.2311,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      33.2311,
+      1.8462,
+      0.0
+     ],
+     "heading": 6.34,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Switch_R_300": {
+   "glb": "glb/RR_Switch_R_300.glb",
+   "bounds": [
+    [
+     -0.006,
+     -4.48,
+     -0.6
+    ],
+    [
+     33.524,
+     3.35,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      33.2311,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      33.2311,
+      -1.8462,
+      0.0
+     ],
+     "heading": 353.66,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Switch_L_185": {
+   "glb": "glb/RR_Switch_L_185.glb",
+   "bounds": [
+    [
+     -0.007,
+     -3.35,
+     -0.6
+    ],
+    [
+     20.785,
+     3.772,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.4925,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      20.4925,
+      1.1385,
+      0.0
+     ],
+     "heading": 6.34,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Switch_R_185": {
+   "glb": "glb/RR_Switch_R_185.glb",
+   "bounds": [
+    [
+     -0.007,
+     -3.772,
+     -0.6
+    ],
+    [
+     20.785,
+     3.35,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.4925,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      20.4925,
+      -1.1385,
+      0.0
+     ],
+     "heading": 353.66,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Switch_L_500": {
+   "glb": "glb/RR_Switch_L_500.glb",
+   "bounds": [
+    [
+     -0.006,
+     -3.35,
+     -0.6
+    ],
+    [
+     41.815,
+     4.374,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      41.5946,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      41.5946,
+      1.7331,
+      0.0
+     ],
+     "heading": 4.764,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Switch_R_500": {
+   "glb": "glb/RR_Switch_R_500.glb",
+   "bounds": [
+    [
+     -0.006,
+     -4.374,
+     -0.6
+    ],
+    [
+     41.815,
+     3.35,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      41.5946,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      41.5946,
+      -1.7331,
+      0.0
+     ],
+     "heading": 355.236,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Crossover_L": {
+   "glb": "glb/RR_Crossover_L.glb",
+   "bounds": [
+    [
+     -40.0,
+     -5.25,
+     -0.6
+    ],
+    [
+     40.0,
+     5.25,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -40.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      40.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Crossover_R": {
+   "glb": "glb/RR_Crossover_R.glb",
+   "bounds": [
+    [
+     -40.0,
+     -5.25,
+     -0.6
+    ],
+    [
+     40.0,
+     5.25,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -40.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      40.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Crossover_Scissors": {
+   "glb": "glb/RR_Crossover_Scissors.glb",
+   "bounds": [
+    [
+     -40.0,
+     -5.25,
+     -0.6
+    ],
+    [
+     40.0,
+     5.25,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -40.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      40.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Diamond": {
+   "glb": "glb/RR_Diamond.glb",
+   "bounds": [
+    [
+     -22.158,
+     -5.063,
+     -0.5
+    ],
+    [
+     22.158,
+     5.063,
+     6.886
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -22.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      -21.8654,
+      -2.4295,
+      0.0
+     ],
+     "heading": 186.34,
+     "section": "single"
+    },
+    {
+     "name": "d",
+     "pos": [
+      21.8654,
+      2.4295,
+      0.0
+     ],
+     "heading": 6.34,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Double_Slip": {
+   "glb": "glb/RR_Double_Slip.glb",
+   "bounds": [
+    [
+     -22.158,
+     -5.063,
+     -0.5
+    ],
+    [
+     22.158,
+     5.063,
+     6.886
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -22.0,
+      0.0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      22.0,
+      0.0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "c",
+     "pos": [
+      -21.8654,
+      -2.4295,
+      0.0
+     ],
+     "heading": 186.34,
+     "section": "single"
+    },
+    {
+     "name": "d",
+     "pos": [
+      21.8654,
+      2.4295,
+      0.0
+     ],
+     "heading": 6.34,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Buffer_Stop": {
+   "glb": "glb/RR_Buffer_Stop.glb",
+   "bounds": [
+    [
+     -10.0,
+     -2.65,
+     -0.5
+    ],
+    [
+     9.75,
+     2.65,
+     1.322
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -10,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Level_Crossing": {
+   "glb": "glb/RR_Level_Crossing.glb",
+   "bounds": [
+    [
+     -10.0,
+     -9.0,
+     -0.5
+    ],
+    [
+     10.0,
+     9.0,
+     6.886
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -10,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      10,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "road_a",
+     "pos": [
+      0,
+      -9,
+      0.0
+     ],
+     "heading": 270.0,
+     "section": "main"
+    },
+    {
+     "name": "road_b",
+     "pos": [
+      0,
+      9,
+      0.0
+     ],
+     "heading": 90.0,
+     "section": "main"
+    }
+   ]
+  },
+  "RR_Tunnel_Single": {
+   "glb": "glb/RR_Tunnel_Single.glb",
+   "bounds": [
+    [
+     -25.0,
+     -3.5,
+     -1.0
+    ],
+    [
+     25.0,
+     3.5,
+     7.1
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Tunnel_Double": {
+   "glb": "glb/RR_Tunnel_Double.glb",
+   "bounds": [
+    [
+     -25.0,
+     -5.4,
+     -1.0
+    ],
+    [
+     25.0,
+     5.4,
+     7.1
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Tunnel_Portal_Single": {
+   "glb": "glb/RR_Tunnel_Portal_Single.glb",
+   "bounds": [
+    [
+     -20.0,
+     -5.4,
+     -1.0
+    ],
+    [
+     20.0,
+     5.4,
+     8.5
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Tunnel_Portal_Double": {
+   "glb": "glb/RR_Tunnel_Portal_Double.glb",
+   "bounds": [
+    [
+     -20.0,
+     -7.3,
+     -1.0
+    ],
+    [
+     20.0,
+     7.3,
+     8.5
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -20.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      20.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Bridge_Single": {
+   "glb": "glb/RR_Bridge_Single.glb",
+   "bounds": [
+    [
+     -25.0,
+     -2.65,
+     0.0
+    ],
+    [
+     25.0,
+     2.65,
+     16.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Bridge_Double": {
+   "glb": "glb/RR_Bridge_Double.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.55,
+     0.0
+    ],
+    [
+     25.0,
+     4.55,
+     16.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Viaduct_Single": {
+   "glb": "glb/RR_Viaduct_Single.glb",
+   "bounds": [
+    [
+     -25.0,
+     -2.65,
+     -1.5
+    ],
+    [
+     25.0,
+     2.65,
+     16.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Viaduct_Double": {
+   "glb": "glb/RR_Viaduct_Double.glb",
+   "bounds": [
+    [
+     -25.0,
+     -4.55,
+     -1.5
+    ],
+    [
+     25.0,
+     4.55,
+     16.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Bridge_Truss_Single": {
+   "glb": "glb/RR_Bridge_Truss_Single.glb",
+   "bounds": [
+    [
+     -25.175,
+     -3.175,
+     7.5
+    ],
+    [
+     25.175,
+     3.175,
+     15.85
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Bridge_Truss_Double": {
+   "glb": "glb/RR_Bridge_Truss_Double.glb",
+   "bounds": [
+    [
+     -25.175,
+     -5.075,
+     7.5
+    ],
+    [
+     25.175,
+     5.075,
+     15.85
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      8.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      8.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Station_Side": {
+   "glb": "glb/RR_Station_Side.glb",
+   "bounds": [
+    [
+     -25.0,
+     -8.4,
+     -0.6
+    ],
+    [
+     25.0,
+     8.4,
+     9.0
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a",
+     "pos": [
+      -25.0,
+      0,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "double"
+    },
+    {
+     "name": "b",
+     "pos": [
+      25.0,
+      0,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "double"
+    }
+   ]
+  },
+  "RR_Station_Island": {
+   "glb": "glb/RR_Station_Island.glb",
+   "bounds": [
+    [
+     -25.0,
+     -9.0,
+     -0.6
+    ],
+    [
+     25.0,
+     9.0,
+     8.4
+    ]
+   ],
+   "ports": [
+    {
+     "name": "a_l",
+     "pos": [
+      -25.0,
+      5.65,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "a_r",
+     "pos": [
+      -25.0,
+      -5.65,
+      0.0
+     ],
+     "heading": 180.0,
+     "section": "single"
+    },
+    {
+     "name": "b_l",
+     "pos": [
+      25.0,
+      5.65,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    },
+    {
+     "name": "b_r",
+     "pos": [
+      25.0,
+      -5.65,
+      0.0
+     ],
+     "heading": 0.0,
+     "section": "single"
+    }
+   ]
+  },
+  "RR_Station_Building": {
+   "glb": "glb/RR_Station_Building.glb",
+   "bounds": [
+    [
+     -12.7,
+     -4.0,
+     0.0
+    ],
+    [
+     12.7,
+     10.7,
+     10.2
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Platform_Shelter": {
+   "glb": "glb/RR_Platform_Shelter.glb",
+   "bounds": [
+    [
+     -2.8,
+     -0.9,
+     0.0
+    ],
+    [
+     2.8,
+     1.0,
+     2.5
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Catenary_Mast": {
+   "glb": "glb/RR_Catenary_Mast.glb",
+   "bounds": [
+    [
+     -0.35,
+     -0.253,
+     -0.6
+    ],
+    [
+     0.35,
+     3.35,
+     8.4
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Catenary_End_Post": {
+   "glb": "glb/RR_Catenary_End_Post.glb",
+   "bounds": [
+    [
+     -0.6,
+     -0.4,
+     -0.6
+    ],
+    [
+     3.5,
+     0.4,
+     8.4
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Catenary_Portal_2": {
+   "glb": "glb/RR_Catenary_Portal_2.glb",
+   "bounds": [
+    [
+     -0.4,
+     -5.5,
+     -0.6
+    ],
+    [
+     0.4,
+     5.5,
+     9.0
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Catenary_Portal_4": {
+   "glb": "glb/RR_Catenary_Portal_4.glb",
+   "bounds": [
+    [
+     -0.4,
+     -9.3,
+     -0.6
+    ],
+    [
+     0.4,
+     9.3,
+     9.0
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Signal_Main": {
+   "glb": "glb/RR_Signal_Main.glb",
+   "bounds": [
+    [
+     -0.25,
+     -0.38,
+     -0.4
+    ],
+    [
+     0.25,
+     0.38,
+     5.2
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Signal_Dwarf": {
+   "glb": "glb/RR_Signal_Dwarf.glb",
+   "bounds": [
+    [
+     -0.2,
+     -0.22,
+     -0.3
+    ],
+    [
+     0.2,
+     0.22,
+     0.55
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Switch_Motor": {
+   "glb": "glb/RR_Switch_Motor.glb",
+   "bounds": [
+    [
+     -0.45,
+     -0.22,
+     0.0
+    ],
+    [
+     0.45,
+     1.2,
+     0.32
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Relay_Cabinet": {
+   "glb": "glb/RR_Relay_Cabinet.glb",
+   "bounds": [
+    [
+     -0.6,
+     -0.3,
+     -0.2
+    ],
+    [
+     0.6,
+     0.3,
+     1.5
+    ]
+   ],
+   "ports": []
+  },
+  "RR_Barrier": {
+   "glb": "glb/RR_Barrier.glb",
+   "bounds": [
+    [
+     -0.25,
+     -0.62,
+     -0.3
+    ],
+    [
+     4.65,
+     0.25,
+     2.62
+    ]
+   ],
+   "ports": []
+  }
+ }
+}

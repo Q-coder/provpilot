@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 using namespace godot;
@@ -101,6 +102,12 @@ namespace jsbgodot
 
         // ── Public actions (also used by the smoke test) ──
         void toggle_visible();
+        // "" = the aviation map alone, "roads" (roads/roadmap.json files),
+        // "rails" (rails/tracks.json files; `labels` = rails/stations.json).
+        void set_overlay(const String &kind, const PackedStringArray &files, const PackedStringArray &labels);
+        void set_overlay_route(const PackedVector2Array &lv95_points);
+        String get_overlay() const { return overlay_kind == 1 ? "roads" : (overlay_kind == 2 ? "rails" : ""); }
+        int get_overlay_line_count() const { return (int)overlay_lines.size(); }
         void zoom_in();
         void zoom_out();
         // Frame layout (what the title-bar / corner drags do): move by a
@@ -331,6 +338,33 @@ namespace jsbgodot
         void parse_airports(const String &path);
         void load_navaids();
         void parse_cantons(const String &path);
+        // Line overlay: the road map while driving a car, the track map
+        // while riding a train (drawn over the terrain instead of nothing
+        // aviation needs less).
+        struct OverlayLine
+        {
+            int rank = 0;                 // roads: class rank (0 motorway ..); rails: 0 running line, 1 siding / yard, 2 tunnel
+            double e0, n0, e1, n1;        // bounds
+            std::vector<double> e, n;
+        };
+        static constexpr double OVERLAY_CELL_M = 4096.0;
+        std::unordered_map<int64_t, std::vector<int>> overlay_cells;   // overlay_lines by grid cell
+        double overlay_span = 0.0;                                     // the longest line's extent
+        static int64_t overlay_cell(double e, double n)
+        {
+            return ((int64_t)std::floor(e / OVERLAY_CELL_M) << 32) ^ ((int64_t)std::floor(n / OVERLAY_CELL_M) & 0xffffffffLL);
+        }
+        struct OverlayLabel
+        {
+            double e, n;
+            String text;
+        };
+        int overlay_kind = 0;             // 0 none, 1 roads, 2 rails
+        String overlay_key;
+        std::vector<OverlayLine> overlay_lines;
+        std::vector<OverlayLabel> overlay_labels;
+        PackedVector2Array overlay_route;
+        void add_overlay_line(OverlayLine &l);
 
         Ref<ImageTexture> get_tile(int ei, int ni, int level);
         // Cell images are built off the main thread (tile_loader): a wide

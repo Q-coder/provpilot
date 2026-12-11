@@ -75,6 +75,8 @@ namespace jsbgodot
         void set_hold_at_end(bool hold);
         bool get_hold_at_end() const;
         // True while the zoom sits at its end waiting for the hold to clear.
+        // Zoom time elapsed, 0..1 (1 once the camera is on the spot view).
+        double get_progress() const;
         bool is_holding() const;
 
         // ── Tunables (exposed as properties so they can be set from

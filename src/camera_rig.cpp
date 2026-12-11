@@ -1,6 +1,9 @@
 #include "key_bindings.h"
 #include "joystick_bindings.h"
 #include "camera_rig.h"
+#include "world_scenery.h"
+#include <vector>
+#include <cmath>
 #include "geo_frame.h"
 
 #include <godot_cpp/core/class_db.hpp>
@@ -54,6 +57,8 @@ void CameraRig::_bind_methods()
 	ClassDB::bind_method(D_METHOD("set_cockpit_enabled", "enabled"), &CameraRig::set_cockpit_enabled);
 
 	ClassDB::bind_method(D_METHOD("orbit_offset"), &CameraRig::orbit_offset);
+	ClassDB::bind_method(D_METHOD("set_world", "world"), &CameraRig::set_world);
+	ClassDB::bind_method(D_METHOD("confine", "target", "wanted"), &CameraRig::confine);
 	ClassDB::bind_method(D_METHOD("get_orbit_yaw"), &CameraRig::get_orbit_yaw);
 	ClassDB::bind_method(D_METHOD("get_orbit_pitch"), &CameraRig::get_orbit_pitch);
 	ClassDB::bind_method(D_METHOD("get_orbit_distance"), &CameraRig::get_orbit_distance);
@@ -535,7 +540,7 @@ void CameraRig::update_orbit(double delta, int joy_device)
 	// Set camera to world position (aircraft position + world-aligned offset).
 	Vector3 world_offset = orbit_offset_world();
 	Vector3 aircraft_global_pos = ac_node->get_global_position();
-	camera2->set_global_position(aircraft_global_pos + world_offset);
+	camera2->set_global_position(confine(aircraft_global_pos, aircraft_global_pos + world_offset));
 
 	// Make the camera look at the aircraft centre in world space. Guard against
 	// the degenerate case (zero offset → same position).
@@ -651,7 +656,7 @@ void CameraRig::update_chase(double delta, int joy_device)
 
 	// Smooth follow using lerp.
 	double t = Math::clamp(chase_smooth * delta, 0.0, 1.0);
-	camera2->set_global_position(camera2->get_global_position().lerp(target_pos, t));
+	camera2->set_global_position(confine(aircraft_pos, camera2->get_global_position().lerp(confine(aircraft_pos, target_pos), t)));
 
 	// Look at the aircraft.
 	Vector3 to_target = aircraft_pos - camera2->get_global_position();
@@ -662,6 +667,50 @@ void CameraRig::update_chase(double delta, int joy_device)
 }
 
 // ── Orbit state accessors (used by the GDScript intro-zoom handoff) ────────
+
+void CameraRig::set_world(Object *p_world) { world = p_world; }
+
+Vector3 CameraRig::confine(const Vector3 &target, const Vector3 &wanted) const
+{
+	WorldScenery *ws = Object::cast_to<WorldScenery>(world);
+	if (ws == nullptr)
+		return wanted;
+	const geo::Geodetic gt = geo::geodetic_of(target);
+	const double floor0 = ws->tunnel_floor_at(gt.lat, gt.lon, gt.h);
+	if (std::isnan(floor0))
+		return wanted;
+	// Walk from the target towards the wanted point; every sample is put
+	// between 0.6 m over the floor and the wall's top (the vault is higher
+	// in the middle, but the wall's height holds everywhere), and the walk
+	// ends where the floor ends: at a wall.
+	static const double LOW_M = 0.6, HIGH_M = 2.7, STEP_M = 0.35, WALL_MARGIN_M = 0.7;
+	const Vector3 d = wanted - target;
+	const double dist = d.length();
+	if (dist < 0.05)
+		return wanted;
+	const int steps = MIN(400, MAX(2, (int)std::ceil(dist / STEP_M)));
+	const int back = (int)std::ceil(WALL_MARGIN_M / (dist / steps));
+	std::vector<Vector3> ok;
+	ok.reserve(steps + 1);
+	double hint = floor0;
+	for (int i = 1; i <= steps; i++)
+	{
+		Vector3 p = target + d * ((double)i / steps);
+		const geo::Geodetic g = geo::geodetic_of(p);
+		const double f = ws->tunnel_floor_at(g.lat, g.lon, hint);
+		if (std::isnan(f))
+			break;
+		hint = f;
+		const double hh = CLAMP(g.h, f + LOW_M, f + HIGH_M);
+		p += geo::up_at(p) * (hh - g.h);
+		ok.push_back(p);
+	}
+	if (ok.empty())
+		return target + geo::up_at(target) * 1.5;
+	if ((int)ok.size() == steps)
+		return ok.back();          // the whole way is inside
+	return ok[MAX(0, (int)ok.size() - 1 - back)];
+}
 
 Vector3 CameraRig::orbit_offset_world() const
 {

@@ -39,6 +39,11 @@ var _aircraft := AircraftRig.new()          # aircraft.cfg, model nodes, levers,
 var _world := WorldScenery.new()            # elevation stack, geodesy, streaming, globe mask
 var _camera_rig := CameraRig.new()          # cockpit head look, orbit, chase
 var _slew_mode := SlewMode.new()            # Shift+Y free movement
+var _wagons: Array[Node3D] = []             # the coaches behind a locomotive
+var _wagon_first_m := 0.0                   # the first coach's middle behind the locomotive's
+var _wagon_pitch_m := 26.4
+var _wagon_bogie_m := 19.0
+var _map_route_time := 0.0                  # until the rail map's route line is refreshed
 var _drive_mode := DriveMode.new()          # ground vehicles (welcome "Vehicles"): kinematic car
 var _intro_zoom := IntroZoom.new()          # space -> spot cinematic
 var _terrain_elevation := TerrainElevation.new()   # post-teleport pin, ground push
@@ -52,6 +57,8 @@ var _settings: SettingsStore = null
 # ── GDScript helpers ───────────────────────────────────────────────────────
 var _sky := SkyAtmosphere.new()       # sun, atmosphere, fog
 var _clouds: CloudLayers = null
+var _rail_traffic: RailTraffic = null   # the scheduled trains of the rail bake (rails/timetable.json)
+var _rail_traffic_models := false
 var _runways: Runways = null          # airport surfaces + lights (design §12)
 var _city_lights: CityLights = null   # town and city lights at night (docs/CITY_LIGHTS.md)
 var _sea: SeaSurface = null           # the sea surface at 0 m (docs/SEA.md)
@@ -150,6 +157,7 @@ func _ready() -> void:
 
 	# Aircraft: config, model nodes, cockpit camera, engine loop.
 	_camera_rig.register_cameras(camera1, camera2, _ac)
+	_camera_rig.set_world(_world)
 	_aircraft.setup(self, _ac, camera1, _camera_rig)
 	_aircraft.load_config(DEFAULT_AIRCRAFT_ID)
 	_aircraft.apply_model_normals(_ac)
@@ -252,6 +260,10 @@ func _create_settings_screen() -> void:
 	_runways = Runways.new()
 	_runways.name = "Runways"
 	add_child(_runways)
+	_rail_traffic = RailTraffic.new()
+	_rail_traffic.name = "RailTraffic"
+	add_child(_rail_traffic)
+	_setup_rail_traffic()
 	_sea = SeaSurface.new()
 	_sea.name = "SeaSurface"
 	add_child(_sea)
@@ -295,6 +307,7 @@ func _refresh_welcome_airports() -> void:
 		_welcome_scenery_sig = _scenery_signature()
 	_welcome_screen.set_installed_regions(regions)
 	_welcome_screen.populate_airports(_catalog_with_pack_runways())
+	_welcome_screen.set_station_files(_rail_files("stations.json"))   # a train starts at a station
 
 
 func _scenery_signature() -> String:
@@ -330,6 +343,8 @@ func _process(delta: float) -> void:
 	if _runways and cam:
 		_runways.update(cam.global_position, delta)
 		_runways.set_light_intensity(night)
+	if _rail_traffic and cam:
+		_rail_traffic.update(delta, cam.global_position)
 	# Exterior lights, the FlightGear bridge / animations / sounds, the hover cursor.
 	var pick_cam: Camera3D = active_camera if camera_mode == CameraMode.COCKPIT else null
 	var sounds_active: bool = terrain_initialized and not (_fly_loading and not _intro_playing)
@@ -372,6 +387,7 @@ func _process(delta: float) -> void:
 	if _fly_loading:
 		_spawn.process_rebase()
 		_update_loading_progress()
+		_place_vehicle()
 		if _intro_playing and not _ui_up():
 			_advance_intro(delta)
 		return
@@ -382,6 +398,7 @@ func _process(delta: float) -> void:
 	if _ui_up():
 		return   # welcome / settings overlay: flight logic paused
 	if _intro_playing:
+		_place_vehicle()
 		_advance_intro(delta)
 		return
 	# Scenery editor (F8): free camera + tools; the flight model is frozen.
@@ -423,6 +440,13 @@ func _process(delta: float) -> void:
 	if _drive_mode.update(delta, jsb_node, _terrain_elevation.get_rebase_cooldown(),
 			JoystickConfig.get_axis("drive_steer"), JoystickConfig.get_axis("drive_accelerate"),
 			JoystickConfig.get_axis("drive_brake"), JoystickConfig.get_button("drive_handbrake")):
+		_hud.update_position(_ac.global_position)   # the coordinate rows, as in flight
+		_place_wagons()
+		if _drive_mode.is_train() and _vfr_map:
+			_map_route_time -= delta
+			if _map_route_time <= 0.0:      # the way ahead on the rail map
+				_map_route_time = 5.0
+				_vfr_map.set_overlay_route(_drive_mode.get_route_points())
 		return
 	if was_slewing:
 		_spawn.update_terrain_elevation()   # JSBSim was re-initialised at the new spot
@@ -587,8 +611,9 @@ func _start_intro_zoom() -> bool:
 	_intro_playing = true
 	active_camera = _intro_camera
 	_hud.show_intro_hud(true)
+	_loading_progress.begin_intro()
 	_hud.set_intro_bar(0.0)
-	_hud.set_intro_status("Loading scenery")
+	_hud.set_intro_status("Loading scenery...")
 	return true
 
 
@@ -597,6 +622,11 @@ func _start_intro_zoom() -> bool:
 func _advance_intro(delta: float) -> void:
 	var d: float = _intro_camera.global_position.distance_to(_ac.global_position) if is_instance_valid(_intro_camera) else NAN
 	_hud.update_intro(d)
+	# One bar for the whole wait: the loading phases (scenery under the
+	# aircraft, flight model, stabilizing) and the camera's way down. It
+	# never goes back and is full when the intro hands over.
+	_hud.set_intro_bar(_loading_progress.update_intro(_intro_zoom.get_progress(), _fly_loading))
+	_hud.set_intro_status(_loading_progress.get_intro_status_text())
 	if _intro_zoom.update(delta) == IntroZoom.STATUS_FINISHED:
 		_intro_playing = false
 		camera_mode = CameraMode.ORBIT
@@ -637,11 +667,6 @@ func _update_loading_progress() -> void:
 	if _loading_screen:
 		_loading_screen.set_progress(progress)
 		_loading_screen.set_status(_loading_progress.get_status_text())
-	if _intro_playing:
-		# one bar for the whole wait (scenery tiles, flight model, stabilizing):
-		# it never goes back and is full when the simulation runs
-		_hud.set_intro_status(_loading_progress.get_status_text())
-		_hud.set_intro_bar(_loading_progress.get_overall_progress())
 	if not _loading_progress.is_complete():
 		return
 	# The simulation runs; the intro zoom may now hand over to the spot view.
@@ -649,8 +674,6 @@ func _update_loading_progress() -> void:
 	if _loading_screen:
 		_loading_screen.hide_loading()
 	_intro_zoom.set_hold_at_end(false)
-	_hud.set_intro_status("Ready")
-	_hud.set_intro_bar(1.0)
 	print("Fly loading complete - simulation active")
 
 
@@ -681,9 +704,28 @@ func _on_welcome_flight_requested(aircraft_id: String, swiss_e: float, swiss_n: 
 	# A ground vehicle: DriveMode takes the node over once the spawn has
 	# settled (a train is only placed for now).
 	_drive_mode.disengage(jsb_node)
+	_free_wagons()
 	if _aircraft.is_vehicle() and _aircraft.get_vehicle_kind() == "car":
 		_drive_mode.configure(_aircraft.get_vehicle_params())
 		_drive_mode.arm(jsb_node)
+	elif _aircraft.is_vehicle() and _aircraft.get_vehicle_kind() == "train":
+		# a train rides the track graph of the rail bake; without one it is only placed
+		_drive_mode.configure(_aircraft.get_vehicle_params())
+		if _drive_mode.load_rail_graph(_rail_files("tracks.json")):
+			# the switches lead to the station chosen in the welcome screen
+			if _welcome_screen and _welcome_screen.is_train_selected() and _welcome_screen.get_target_name() != "":
+				_drive_mode.route_to(_welcome_screen.get_target_tracks(), _welcome_screen.get_target_name())
+			_drive_mode.arm_train(jsb_node)
+			_spawn_wagons(aircraft_id)
+	# the map shows what the vehicle runs on: tracks, roads, or the aviation map alone
+	_map_route_time = 0.0
+	if _vfr_map:
+		if _aircraft.is_vehicle() and _aircraft.get_vehicle_kind() == "train":
+			_vfr_map.set_overlay("rails", _rail_files("tracks.json"), _rail_files("stations.json"))
+		elif _aircraft.is_vehicle():
+			_vfr_map.set_overlay("roads", _area_files("roads", "roadmap.json"), PackedStringArray())
+		else:
+			_vfr_map.set_overlay("", PackedStringArray(), PackedStringArray())
 	# The scenery design (replaced roads, terrain patches) is applied before
 	# the first tile of this flight loads: no reload under the aircraft later.
 	_scenery_editor.apply_startup_design()
@@ -849,6 +891,87 @@ func _apply_tree_density() -> void:
 		_settings.apply_tree_density(vegetation_node)
 
 
+## The coaches of a train ([train] in its aircraft.cfg): `wagons` instances
+## of its wagon model(s); DriveMode gives each its pose on the track.
+func _spawn_wagons(aircraft_id: String) -> void:
+	_free_wagons()
+	var cfg = _aircraft.get_config()
+	if cfg == null:
+		return
+	# one model for every coach, or a list: the coaches in their order
+	var files: PackedStringArray = cfg.get_string("train", "wagon_model", "").split(",", false)
+	var count: int = cfg.get_int("train", "wagons", files.size())
+	if files.is_empty() or count <= 0:
+		return
+	var protos: Array[Node3D] = []
+	for f in files:
+		var path: String = AircraftConfig.resolve_aircraft_file(aircraft_id, f.strip_edges())
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		var proto: Node = null
+		if path != "" and doc.append_from_file(path, state) == OK:
+			proto = doc.generate_scene(state)
+		if proto == null:
+			push_warning("train: wagon model not found: %s" % path)
+			for p in protos:
+				p.free()
+			return
+		protos.append(proto)
+	_wagon_pitch_m = cfg.get_float("train", "wagon_length_m", 26.4)
+	_wagon_bogie_m = cfg.get_float("train", "wagon_bogie_m", 19.0)
+	var loco_len: float = float(_aircraft.get_vehicle_params().get("length_m", 15.4))
+	_wagon_first_m = loco_len * 0.5 + _wagon_pitch_m * 0.5
+	for i in count:
+		var w: Node3D = protos[i % protos.size()].duplicate()
+		w.name = "Wagon%d" % (i + 1)
+		w.visible = false
+		_ac.get_parent().add_child(w)
+		_wagons.append(w)
+	for p in protos:
+		p.free()
+	_drive_mode.set_train_behind(_wagon_first_m + (count - 1) * _wagon_pitch_m + _wagon_pitch_m * 0.5)
+	print("train: %d coaches from %s" % [count, ", ".join(files)])
+
+
+## The coaches follow the locomotive along the way it came.
+func _place_wagons() -> void:
+	for i in _wagons.size():
+		_wagons[i].global_transform = _drive_mode.get_car_transform(_wagon_first_m + i * _wagon_pitch_m, _wagon_bogie_m)
+		_wagons[i].visible = _ac.visible
+
+
+## While loading and during the intro zoom nobody drives yet, but a vehicle
+## already stands where it will start: the train on its track with its
+## coaches (else the zoom arrives at a locomotive lying on the terrain).
+func _place_vehicle() -> void:
+	if _drive_mode.place(jsb_node, _terrain_elevation.get_rebase_cooldown()):
+		_place_wagons()
+
+
+func _free_wagons() -> void:
+	for w in _wagons:
+		if is_instance_valid(w):
+			w.queue_free()
+	_wagons.clear()
+	_drive_mode.set_train_behind(0.0)
+
+
+## The rail bakes' files of this name (rails/tracks.json, rails/stations.json)
+## in the enabled scenery areas.
+func _rail_files(file_name: String) -> PackedStringArray:
+	return _area_files("rails", file_name)
+
+
+func _area_files(sub_dir: String, file_name: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if _settings:
+		for area in _settings.get_enabled_scenery_areas():
+			var p: String = String(area.get("path", "")).path_join(sub_dir).path_join(file_name)
+			if FileAccess.file_exists(p):
+				out.append(p)
+	return out
+
+
 ## Scenery data sources from the settings library -> Scenery3D, Vegetation
 ## and the VFR map (enabled areas in priority order), then the runways.
 func _apply_scenery_sources() -> void:
@@ -859,6 +982,27 @@ func _apply_scenery_sources() -> void:
 	if _city_lights and scenery3d_node:
 		_city_lights.set_paths(scenery3d_node.get("landcover_paths"))
 	_rebuild_runways()
+	_setup_rail_traffic()
+
+
+## The scheduled trains: the first enabled area whose rail bake has a
+## timetable (scripts/railnet/timetable.py). The S-Bahn (GTFS route type 109)
+## runs as the Re 450 double-deck unit, DB Regio's trains (the Hochrhein line
+## Basel Bad - Waldshut - Schaffhausen) as class 641 railcars; the Re 4/4 with its coaches stands in
+## for every other train (0.2 = the aircraft node's scale it is drawn under).
+func _setup_rail_traffic() -> void:
+	if not is_instance_valid(_rail_traffic):
+		return
+	for tracks in _rail_files("tracks.json"):
+		var timetable: String = tracks.get_base_dir().path_join("timetable.json")
+		if FileAccess.file_exists(timetable):
+			if _rail_traffic.load(tracks, timetable) and not _rail_traffic_models:
+				_rail_traffic_models = true
+				_rail_traffic.set_train("re44", 0.2)
+				_rail_traffic.set_train_for_kind(109, "re450", 0.2)
+				_rail_traffic.set_train_for_operator("DB Regio", "br641", 0.2)
+			return
+	_rail_traffic.load("", "")
 
 
 ## Merge the enabled packs' airports/runways.json (design §12 D16) and
@@ -946,6 +1090,8 @@ func _on_live_weather_failed(reason: String) -> void:
 func _push_time_of_day_settings() -> void:
 	if _settings:
 		_sky.set_time(bool(_settings.get_setting("use_system_time")), int(_settings.get_setting("time_of_day_min")))
+		if _rail_traffic:
+			_rail_traffic.set_clock(bool(_settings.get_setting("use_system_time")), int(_settings.get_setting("time_of_day_min")))
 	else:
 		_sky.set_time(true, 720)
 

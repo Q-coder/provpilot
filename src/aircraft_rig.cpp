@@ -327,7 +327,7 @@ Dictionary AircraftRig::get_vehicle_params() const
 	if (!is_vehicle())
 		return d;
 	d["kind"] = cfg->get_string("vehicle", "kind", "");
-	static const char *KEYS[] = {"wheelbase_m", "track_m", "max_speed_kmh", "max_reverse_kmh", "accel_mps2", "brake_mps2", "max_steer_deg", "steer_rate_deg_s", "clearance_m"};
+	static const char *KEYS[] = {"wheelbase_m", "track_m", "max_speed_kmh", "max_reverse_kmh", "accel_mps2", "brake_mps2", "max_steer_deg", "steer_rate_deg_s", "clearance_m", "length_m"};
 	for (const char *k : KEYS)
 		if (!cfg->get_string("vehicle", k, "").is_empty())
 			d[k] = cfg->get_float("vehicle", k, 0.0);

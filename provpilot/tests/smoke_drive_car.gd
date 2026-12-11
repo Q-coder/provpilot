@@ -112,6 +112,7 @@ func _process(_delta: float) -> void:
 		"settle":
 			if frame - phase_frame >= 30:
 				check(app.jsb_node.get_slew_mode(), "JSBSim is paused while driving")
+				check(app._vfr_map.get_overlay() == "roads", "the map is the road map (%d roads)" % app._vfr_map.get_overlay_line_count())
 				check(app.get_node("Control/BottomRow/Label").text.begins_with("Speed:"), "HUD shows the driving readout (got '%s')" % app.get_node("Control/BottomRow/Label").text)
 				var gap := _ground_gap()
 				check(absf(gap) < 1.5, "the car stands on the ground (origin %.2f m above the drawn ground)" % gap)

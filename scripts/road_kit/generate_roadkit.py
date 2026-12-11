@@ -10,85 +10,65 @@ dash 6 m every 12 m, overpass clearance 5.6 m (docs/ROAD_PARTS.md).
 Elements
   straights   urban / country / motorway 2x2 / motorway-on-bridge
   curves      90 deg urban / country / motorway
-  junctions   4-way + T, urban and country (with kerbs, sidewalks, paint)
-  roundabout  S / M / L (island, ring, flared legs, yield teeth)
+  junctions   4-way + T, urban (signalised: stop lines, zebras) and
+              country (priority road + give-way teeth on the side legs)
+  roundabout  S / M / L (island, apron, flared legs, splitter islands,
+              give-way teeth on the entry lane only)
   motorway    overpass, loop ramp, directional (flyover) ramp,
-              entry (acceleration) and exit (deceleration) ramps
+              entry (acceleration) and exit (deceleration) lanes
   props       zebra crossing, street light, guardrail, TWC barrier, pier
 
+How the surfaces are made (no z-fighting by construction)
+  A road surface is drawn as a *plan*: 2D polygons in painter's order, each
+  with a material and a height (asphalt, paint, kerb, sidewalk, verge ...).
+  ``Plan.build`` overlays them with a constrained Delaunay triangulation and
+  keeps, for every spot, only the polygon painted last. The result is ONE
+  layer: paint is cut into the asphalt (same height, own material), nothing
+  lies on top of anything else. Where two neighbouring regions differ in
+  height (kerb, barrier, parapet) a vertical wall is generated; the outer
+  boundary gets a skirt going down into the terrain, except along ports.
+  There are no bottom or hidden faces. Path elements (curves, ramps) are
+  drawn straight in (s, u) = (along, left) and bent by a transform.
+  ``zfight_report`` measures the result; ``main`` returns it per element.
+
 Conventions
-  - 1 BU = 1 m (metric scene). Road surface top at Z = 0; slabs go down.
-    Markings are thin solids ~6 mm above the surface.
+  - 1 BU = 1 m (metric scene). Road surface at Z = 0. Right-hand traffic.
   - Straight elements run along +X, centred on the origin.
-  - Curves/junctions are centred on the origin with ports on the axes.
-  - Outputs next to this script's OUT_DIR: RoadKit_EU.blend and glb/*.glb.
+  - Curves and ramps start at the origin heading +X and turn left.
+  - Junctions and roundabouts are centred on the origin, legs on the axes.
+  - Ports (where elements join) share one cross-section per road class, so
+    elements butt together without gaps. They are listed in roadkit.json
+    and in each object's ``roadkit_ports`` custom property (glTF extras):
+    position, heading (deg, CCW from +X, pointing out of the element) and
+    section name.
+  - UV = plan coordinates in metres (walls: distance, height).
+  - Outputs in OUT_DIR: RoadKit_EU.blend, roadkit.json and glb/*.glb.
 
 Run headless:  blender --background --python generate_roadkit.py
 Run in the GUI (blender-mcp): set OUT_DIR_OVERRIDE then exec this file.
 """
-import bpy, bmesh, math, os, sys
-from mathutils import Vector, Matrix
+import bpy, bmesh, importlib, json, math, os, sys
+from mathutils.bvhtree import BVHTree
 
-# Output directory: override for in-session runs, else next to this script.
-OUT_DIR = (globals().get('OUT_DIR_OVERRIDE')
-           or os.environ.get('ROADKIT_OUT')
+# the shared kit core lives beside this file (KIT_DIR for exec'd runs)
+KIT_DIR = (globals().get('KIT_DIR')
            or (os.path.dirname(os.path.abspath(__file__))
                if '__file__' in globals()
-               else os.path.join(os.getcwd(), 'scenery', 'roads',
-                                 'roadkit_eu')))
+               else os.path.join(os.getcwd(), 'scripts', 'road_kit')))
+if KIT_DIR not in sys.path:
+    sys.path.insert(0, KIT_DIR)
+import kit
+importlib.reload(kit)
+from kit import *          # noqa: F401,F403  dimensions, Plan, sections, lay ...
+
+# Output directory: override for in-session runs, else scenery/roads/roadkit_eu.
+OUT_DIR = (globals().get('OUT_DIR_OVERRIDE')
+           or os.environ.get('ROADKIT_OUT')
+           or os.path.normpath(os.path.join(KIT_DIR, '..', '..', 'scenery',
+                                            'roads', 'roadkit_eu')))
 GLB_DIR = os.path.join(OUT_DIR, 'glb')
 BLEND_PATH = os.path.join(OUT_DIR, 'RoadKit_EU.blend')
-
-# ---------------- dimensions (metres, Swiss/European practice) ----------------
-T = 0.10                  # asphalt slab thickness
-MZ, MT = 0.006, 0.010     # marking base z / thickness
-LW = 0.15                 # painted line width
-DASH_H, GAP_H = 6.0, 6.0  # motorway lane line: 6 m every 12 m
-DASH_C, GAP_C = 6.0, 6.0  # country centre dash
-DASH_U, GAP_U = 2.0, 4.0  # urban centre dash
-
-# urban / residential: 2 x 3.0 m lanes, sidewalks, grass verges
-URB_LANE = 3.0
-URB_W = 2 * URB_LANE              # 6.0 carriageway
-URB_SW, URB_SH = 1.8, 0.12        # sidewalk width / height
-URB_VW = 2.0                      # grass verge width
-
-# country / rural: 2 x 3.25 m lanes, verges
-CUN_LANE = 3.25
-CUN_W = 2 * CUN_LANE              # 6.5 carriageway
-CUN_VW = 2.5                      # verge width
-
-# motorway 2x2 (Swiss reference carriageway W_REF = 11.0 m per direction)
-HWY_LANE, HWY_SH, HWY_VERGE = 3.75, 2.5, 0.5
-HWY_MED = 2.5                                   # median width
-HWY_CARW = 2 * HWY_LANE + HWY_SH + 2 * HWY_VERGE  # 11.0 one direction
-HWY_HALF = HWY_CARW + HWY_MED / 2                 # 12.25 -> 24.5 total
-DECK_CLEAR = 5.6          # overpass clearance (docs/ROAD_PARTS.md)
-DECK_DEPTH = 1.1          # structural deck depth
-DECK_Z = DECK_CLEAR + DECK_DEPTH   # 6.7 upper road surface
-RAMP_W = 5.0              # ramp carriageway width
-
-# ramps / junctions (docs/ROAD_BLOCKS.md)
-ACC, DEC, TAPER, NOSE = 200.0, 150.0, 75.0, 30.0
-
-MAT_DEFS = {
-    'Asphalt':      ((0.045, 0.045, 0.050, 1), 0.95, 0.0),
-    'Concrete':     ((0.42, 0.42, 0.40, 1), 0.90, 0.0),
-    'ConcreteDark': ((0.28, 0.28, 0.27, 1), 0.90, 0.0),
-    'MarkWhite':    ((0.85, 0.85, 0.82, 1), 0.70, 0.0),
-    'MarkYellow':   ((0.85, 0.65, 0.05, 1), 0.70, 0.0),
-    'Grass':        ((0.10, 0.22, 0.07, 1), 0.95, 0.0),
-    'Sidewalk':     ((0.38, 0.37, 0.35, 1), 0.90, 0.0),
-    'Metal':        ((0.55, 0.56, 0.58, 1), 0.45, 0.8),
-    'MetalDark':    ((0.22, 0.23, 0.25, 1), 0.50, 0.7),
-    'LampGlow':     ((1.00, 0.90, 0.60, 1), 0.40, 0.0),
-    'LightRed':     ((0.90, 0.05, 0.05, 1), 0.30, 0.0),
-    'LightAmber':   ((0.95, 0.60, 0.05, 1), 0.30, 0.0),
-    'LightGreen':   ((0.05, 0.75, 0.20, 1), 0.30, 0.0),
-    'SignalBody':   ((0.10, 0.10, 0.11, 1), 0.60, 0.0),
-}
-# Materials that emit light (set emission strength in get_mat).
-EMISSIVE = {'LampGlow', 'LightRed', 'LightAmber', 'LightGreen'}
+MANIFEST_PATH = os.path.join(OUT_DIR, 'roadkit.json')
 
 
 def get_mat(name):
@@ -109,11 +89,12 @@ def get_mat(name):
 
 
 # ---------------- mesh builder ----------------
-class MB:
-    """Accumulates bmesh geometry with per-face material slots."""
+class MB(Sink):
+    """Accumulates faces with explicit winding, materials and UVs."""
 
     def __init__(self):
         self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new('UVMap')
         self.mats = []
 
     def mi(self, name):
@@ -121,255 +102,50 @@ class MB:
             self.mats.append(name)
         return self.mats.index(name)
 
-    def _stamp(self, before, mat):
-        idx = self.mi(mat)
-        for f in self.bm.faces:
-            if f not in before:
-                f.material_index = idx
-
-    def face(self, verts, mat):
-        bv = [v if not isinstance(v, tuple) else self.bm.verts.new(v)
-              for v in verts]
-        f = self.bm.faces.new(bv)
+    def face(self, pts, mat, uvs=None):
+        """One face from 3D points, counter-clockwise seen from outside."""
+        try:
+            f = self.bm.faces.new([self.bm.verts.new(p) for p in pts])
+        except ValueError:
+            return None
         f.material_index = self.mi(mat)
+        if uvs is None:
+            uvs = [(p[0], p[1]) for p in pts]
+        for loop, uv in zip(f.loops, uvs):
+            loop[self.uv].uv = uv
         return f
 
-    def box(self, cx, cy, z0, z1, sx, sy, mat):
-        before = set(self.bm.faces)
-        M = (Matrix.Translation((cx, cy, (z0 + z1) / 2.0))
-             @ Matrix.Diagonal((sx, sy, z1 - z0, 1.0)))
-        bmesh.ops.create_cube(self.bm, size=1.0, matrix=M)
-        self._stamp(before, mat)
-
-    def cyl(self, cx, cy, z0, z1, r, mat, segs=24):
-        before = set(self.bm.faces)
-        M = Matrix.Translation((cx, cy, (z0 + z1) / 2.0))
-        bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False,
-                              segments=segs, radius1=r, radius2=r,
-                              depth=z1 - z0, matrix=M)
-        self._stamp(before, mat)
-
-    def poly_slab(self, pts, z0, z1, mat):
-        """Closed slab from a 2D polygon (list of (x, y)), any winding."""
-        top = [self.bm.verts.new((x, y, z1)) for x, y in pts]
-        bot = [self.bm.verts.new((x, y, z0)) for x, y in pts]
-        self.face(top, mat)
-        self.face(list(reversed(bot)), mat)
-        n = len(pts)
-        for i in range(n):
-            j = (i + 1) % n
-            self.face([top[i], top[j], bot[j], bot[i]], mat)
-
-    def annulus(self, z0, z1, r_in, r_out, mat, segs=64):
-        """Closed ring slab (roundabout carriageway)."""
-        to, ti, bo, bi = [], [], [], []
-        for i in range(segs):
-            a = 2 * math.pi * i / segs
-            c, s = math.cos(a), math.sin(a)
-            to.append(self.bm.verts.new((r_out * c, r_out * s, z1)))
-            ti.append(self.bm.verts.new((r_in * c, r_in * s, z1)))
-            bo.append(self.bm.verts.new((r_out * c, r_out * s, z0)))
-            bi.append(self.bm.verts.new((r_in * c, r_in * s, z0)))
-        for i in range(segs):
-            j = (i + 1) % segs
-            self.face([to[i], to[j], ti[j], ti[i]], mat)
-            self.face([bo[i], bi[i], bi[j], bo[j]], mat)
-            self.face([to[i], bo[i], bo[j], to[j]], mat)
-            self.face([ti[i], ti[j], bi[j], bi[i]], mat)
-
-    def finish(self, name, col):
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces[:])
+    def finish(self, name, col, ports=(), section=None, dissolve=True):
+        bm = self.bm
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+        if dissolve:
+            # flat element: merge the overlay's triangles back into polygons
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.1),
+                                     verts=bm.verts[:], edges=bm.edges[:],
+                                     delimit={'MATERIAL'})
+        else:
+            # bent element: keep the stations, pair triangles into quads
+            try:
+                bmesh.ops.join_triangles(
+                    bm, faces=bm.faces[:], cmp_materials=True,
+                    angle_face_threshold=math.radians(3.0),
+                    angle_shape_threshold=math.radians(50.0))
+            except TypeError:
+                pass
         me = bpy.data.meshes.new(name)
-        self.bm.to_mesh(me)
-        self.bm.free()
+        bm.to_mesh(me)
+        bm.free()
         for mn in self.mats:
             me.materials.append(get_mat(mn))
+        me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+        me.set_sharp_from_angle(angle=math.radians(35.0))
+        me.update()
         ob = bpy.data.objects.new(name, me)
+        ob['roadkit_ports'] = json.dumps(list(ports))
         col.objects.link(ob)
         return ob
 
-
-def sweep(mb, path, profile, mat):
-    """Sweep a closed 2D profile (u=lateral, v=height) along a 3D path.
-
-    path: list of Vector (centreline, z included). profile: list of (u, v),
-    closed polygon. Produces a capped solid; normals fixed by recalc later.
-    """
-    bm = mb.bm
-    n, m = len(path), len(profile)
-    rings = []
-    for i, p in enumerate(path):
-        if i == 0:
-            t = path[1] - path[0]
-        elif i == n - 1:
-            t = path[-1] - path[-2]
-        else:
-            t = path[i + 1] - path[i - 1]
-        t = Vector((t.x, t.y, 0.0))
-        if t.length < 1e-9:
-            t = Vector((1.0, 0.0, 0.0))
-        t.normalize()
-        nr = Vector((-t.y, t.x, 0.0))
-        ring = [bm.verts.new((p.x + nr.x * u, p.y + nr.y * u, p.z + v))
-                for u, v in profile]
-        rings.append(ring)
-    for i in range(n - 1):
-        for k in range(m):
-            k2 = (k + 1) % m
-            mb.face([rings[i][k], rings[i][k2], rings[i + 1][k2],
-                     rings[i + 1][k]], mat)
-    mb.face(list(reversed(rings[0])), mat)
-    mb.face(rings[-1], mat)
-
-
-def rect_profile(u0, u1, v0, v1):
-    return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
-
-
-def arc_path(cx, cy, z, r, a0_deg, a1_deg, step_deg=5.0):
-    """Polyline of an arc in the XY plane at height z."""
-    n = max(2, int(abs(a1_deg - a0_deg) / step_deg) + 1)
-    pts = []
-    for i in range(n + 1):
-        a = math.radians(a0_deg + (a1_deg - a0_deg) * i / n)
-        pts.append(Vector((cx + r * math.cos(a), cy + r * math.sin(a), z)))
-    return pts
-
-
-def helix_path(cx, cy, r, a0_deg, a1_deg, z0, z1, step_deg=5.0):
-    """Helix (ramp) path: angle sweep with linear rise."""
-    n = max(2, int(abs(a1_deg - a0_deg) / step_deg))
-    pts = []
-    for i in range(n + 1):
-        f = i / n
-        a = math.radians(a0_deg + (a1_deg - a0_deg) * f)
-        pts.append(Vector((cx + r * math.cos(a), cy + r * math.sin(a),
-                           z0 + (z1 - z0) * f)))
-    return pts
-
-
-def bezier_path(p0, p1, p2, p3, n=32):
-    """Cubic Bezier sampled to n+1 points (3D)."""
-    pts = []
-    for i in range(n + 1):
-        t = i / n
-        it = 1 - t
-        pts.append(Vector(p0 * it**3 + p1 * 3 * it**2 * t
-                          + p2 * 3 * it * t**2 + p3 * t**3))
-    return pts
-
-
-def path_cum(path):
-    cum, d = [0.0], 0.0
-    for i in range(1, len(path)):
-        d += (path[i] - path[i - 1]).length
-        cum.append(d)
-    return cum
-
-
-def point_at(path, cum, s):
-    s = max(0.0, min(s, cum[-1]))
-    for i in range(1, len(cum)):
-        if cum[i] >= s:
-            f = (s - cum[i - 1]) / max(1e-9, cum[i] - cum[i - 1])
-            return path[i - 1].lerp(path[i], f)
-    return path[-1].copy()
-
-
-def dash_paths(path, dash, gap):
-    """Split a polyline into dash sub-polylines covering [0, dash] runs."""
-    cum = path_cum(path)
-    total = cum[-1]
-    out, s = [], 0.0
-    while s < total - 1e-6:
-        e = min(s + dash, total)
-        pts = [point_at(path, cum, s)]
-        for i in range(1, len(path)):
-            if s < cum[i] < e:
-                pts.append(path[i].copy())
-        pts.append(point_at(path, cum, e))
-        out.append(pts)
-        s = e + gap
-    return out
-
-
-# ---------------- marking & cross-section helpers ----------------
-def mark_strip(mb, path, u_off, width, mat='MarkWhite', z0=MZ, z1=MZ + MT):
-    """Solid line at lateral offset u_off along a path."""
-    sweep(mb, path, rect_profile(u_off - width / 2, u_off + width / 2, z0, z1),
-          mat)
-
-
-def mark_dashes(mb, path, u_off, width, dash, gap, mat='MarkWhite',
-                z0=MZ, z1=MZ + MT):
-    for sub in dash_paths(path, dash, gap):
-        sweep(mb, sub, rect_profile(u_off - width / 2, u_off + width / 2,
-                                    z0, z1), mat)
-
-
-def guardrail(mb, path, u_off, z_base=0.0, post_every=5.0):
-    """Metal guardrail: W-beam approximated by a rail box + posts.
-
-    The rail is swept along `path` (so it follows any rise); posts are
-    placed at each path point's own height.
-    """
-    sweep(mb, path, rect_profile(u_off - 0.07, u_off + 0.07,
-                                 z_base + 0.50, z_base + 0.80), 'Metal')
-    cum = path_cum(path)
-    total = cum[-1]
-    s = 1.0
-    while s < total - 0.5:
-        p = point_at(path, cum, s)
-        mb.box(p.x, p.y, p.z + z_base - 0.05, p.z + z_base + 0.72,
-               0.12, 0.12, 'MetalDark')
-        s += post_every
-
-
-def straight_path(length, z=0.0):
-    """2-point centreline along +X, centred on the origin."""
-    hx = length / 2.0
-    return [Vector((-hx, 0, z)), Vector((hx, 0, z))]
-
-
-def section_hwy(mb, path, rails=True, markings=True):
-    """Motorway 2x2 swept along `path` (the path carries any elevation;
-    profiles are relative to it). Median barrier; each direction 11.0 m
-    (2 x 3.75 lanes + 2.5 shoulder + 0.5 verge); total width 24.5 m."""
-    sweep(mb, path, rect_profile(-HWY_HALF, HWY_HALF, -T, 0.0), 'Asphalt')
-    sweep(mb, path, rect_profile(-HWY_MED * 0.1, HWY_MED * 0.1,
-                                 -0.02, 0.8), 'Concrete')
-    if markings:
-        for sgn in (1, -1):
-            mark_strip(mb, path, sgn * (HWY_HALF - HWY_VERGE), LW)
-            u = sgn * (HWY_MED / 2 + HWY_VERGE + HWY_LANE)
-            mark_dashes(mb, path, u, LW, DASH_H, GAP_H)
-    if rails:
-        for sgn in (1, -1):
-            guardrail(mb, path, sgn * (HWY_HALF + 0.25))
-
-
-def section_urban(mb, path, sidewalks=True, centre=True):
-    """Residential 2-lane: 6 m carriageway, sidewalks, grass verges."""
-    sweep(mb, path, rect_profile(-URB_W / 2, URB_W / 2, -T, 0.0), 'Asphalt')
-    if sidewalks:
-        for sgn in (1, -1):
-            a, b = sorted((sgn * URB_W / 2, sgn * (URB_W / 2 + URB_SW)))
-            sweep(mb, path, rect_profile(a, b, -T, URB_SH), 'Sidewalk')
-            a, b = sorted((sgn * (URB_W / 2 + URB_SW),
-                           sgn * (URB_W / 2 + URB_SW + URB_VW)))
-            sweep(mb, path, rect_profile(a, b, -0.06, 0.0), 'Grass')
-    if centre:
-        mark_dashes(mb, path, 0.0, LW, DASH_U, GAP_U)
-
-
-def section_country(mb, path):
-    """Rural 2-lane: 6.5 m carriageway, dashed centre, solid edges, verges."""
-    sweep(mb, path, rect_profile(-CUN_W / 2, CUN_W / 2, -T, 0.0), 'Asphalt')
-    for sgn in (1, -1):
-        a, b = sorted((sgn * CUN_W / 2, sgn * (CUN_W / 2 + CUN_VW)))
-        sweep(mb, path, rect_profile(a, b, -0.06, 0.0), 'Grass')
-        mark_strip(mb, path, sgn * (CUN_W / 2 - 0.25), LW)
-    mark_dashes(mb, path, 0.0, LW, DASH_C, GAP_C)
 
 
 # ---------------- collection management ----------------
@@ -382,485 +158,677 @@ def get_col(name):
 
 
 def wipe(name):
-    """Remove a collection and its objects (idempotent rebuilds)."""
+    """Remove a collection, its objects and their meshes (idempotent)."""
     col = bpy.data.collections.get(name)
     if col is None:
         return
     for ob in list(col.objects):
+        me = ob.data
         bpy.data.objects.remove(ob, do_unlink=True)
+        if me is not None and me.users == 0:
+            bpy.data.meshes.remove(me)
     bpy.data.collections.remove(col)
 
 
-# ---------------- straight elements (along +X, centred, 50 m) ----------------
-STRAIGHT_L = 50.0
+# ---------------- straights (along +X, centred, 50 m) ----------------
+def _straight(col, name, sec, length=STRAIGHT_L, rails=False):
+    mb = MB()
+    pl = Plan()
+    h = length / 2
+    lay(pl, WORLD, -h, h, sec)
+    lay_ports(pl, WORLD, sec, -h, h)
+    pl.build(mb)
+    if rails:
+        for sg in (1, -1):
+            rail_along(mb, ident_xf(), [-h, h], sg * HWY_RAIL)
+    return mb.finish(name, col, [port('a', (-h, 0), 180, sec['name']),
+                                 port('b', (h, 0), 0, sec['name'])])
 
 
 def build_straight_urban(col):
-    mb = MB()
-    section_urban(mb, straight_path(STRAIGHT_L))
-    return mb.finish('RW_Straight_Urban', col)
+    return _straight(col, 'RW_Straight_Urban', sec_urban())
 
 
 def build_straight_country(col):
-    mb = MB()
-    section_country(mb, straight_path(STRAIGHT_L))
-    return mb.finish('RW_Straight_Country', col)
+    return _straight(col, 'RW_Straight_Country', sec_country())
 
 
 def build_straight_motorway(col):
-    mb = MB()
-    section_hwy(mb, straight_path(STRAIGHT_L))
-    return mb.finish('RW_Straight_Motorway', col)
+    return _straight(col, 'RW_Straight_Motorway', sec_motorway(), rails=True)
+
+
+def _bridge_deck(mb, sec, xf, s0, s1):
+    """Motorway on a deck: fascia and soffit come from the plan's skirt."""
+    pl = Plan(xf=xf, skirt=DECK_DEPTH, skirt_mat='Concrete',
+              soffit='Concrete')
+    lay(pl, WORLD, s0, s1, sec)
+    lay_ports(pl, WORLD, sec, s0, s1)
+    pl.build(mb)
 
 
 def build_straight_motorway_bridge(col):
-    """Motorway on a concrete deck with parapets and end abutments.
-    Runs along +X like the other straights."""
-    L = STRAIGHT_L
+    """Motorway on a concrete deck with parapets and one wall pier at
+    mid-span, so that segments in a row give a pier every 50 m."""
+    h = STRAIGHT_L / 2
+    sec = sec_motorway(bridge=True)
     mb = MB()
-    deck_w = 2 * HWY_HALF + 1.6
-    soffit = DECK_Z - T - DECK_DEPTH
-    mb.box(0, 0, soffit, DECK_Z - T, L, deck_w, 'Concrete')
-    section_hwy(mb, straight_path(L, z=DECK_Z))
-    for sgn in (1, -1):
-        u = sgn * (HWY_HALF + 0.55)
-        mb.box(0, u, soffit, DECK_Z + 0.9, L, 0.4, 'Concrete')
-    for sgn in (1, -1):
-        x = sgn * (L / 2 - 1.5)
-        mb.box(x, 0, 0, soffit, 1.2, deck_w, 'ConcreteDark')
-    return mb.finish('RW_Straight_Motorway_Bridge', col)
+    _bridge_deck(mb, sec, ident_xf(DECK_Z), -h, h)
+    mb.box(-0.6, 0.6, -(HWY_HALF - 0.75), HWY_HALF - 0.75, 0.0, DECK_CLEAR,
+           'ConcreteDark', top=False)
+    return mb.finish('RW_Straight_Motorway_Bridge', col,
+                     [port('a', (-h, 0, DECK_Z), 180, sec['name']),
+                      port('b', (h, 0, DECK_Z), 0, sec['name'])])
 
 
-# ---------------- curve elements (90 deg left turn) ----------------
+# One straight per road style of kit.STYLES that the classic elements above
+# do not show. These are the sections scripts/roadnet builds OSM roads from.
+def _style_straight(name, style, deck=False, **kw):
+    def build(col):
+        sec = section_of(road_section(style, bridge=deck, **kw), name=name[3:])
+        if not deck:
+            return _straight(col, name, sec)
+        h = STRAIGHT_L / 2
+        mb = MB()
+        _bridge_deck(mb, sec, ident_xf(DECK_Z), -h, h)
+        mb.box(-0.5, 0.5, -(sec['half'] - 0.5), sec['half'] - 0.5, 0.0,
+               DECK_CLEAR, 'ConcreteDark', top=False)
+        return mb.finish(name, col, [port('a', (-h, 0, DECK_Z), 180, sec['name']),
+                                     port('b', (h, 0, DECK_Z), 0, sec['name'])])
+    build.__name__ = 'build_' + name[3:].lower()
+    return build
+
+
+def build_carriageway(name, lanes):
+    """One direction of a motorway as its own road (how OSM maps it):
+    0.5 strip, lanes, 2.5 hard shoulder, verges with guardrails."""
+    def build(col):
+        rs = road_section('motorway', lanes=lanes, oneway=True)
+        sec = section_of(rs, name=name[3:])
+        mb = MB()
+        pl = Plan()
+        h = STRAIGHT_L / 2
+        lay(pl, WORLD, -h, h, sec)
+        lay_ports(pl, WORLD, sec, -h, h)
+        pl.build(mb)
+        for sg in (1, -1):
+            rail_along(mb, ident_xf(), [-h, h], sg * (sec['half'] + HWY_VERGE / 2))
+        return mb.finish(name, col, [port('a', (-h, 0), 180, sec['name']),
+                                     port('b', (h, 0), 0, sec['name'])])
+    return build
+
+
+# Tunnels: the road of a style inside a tube (no hard shoulder, a walkway
+# on both sides, wall panels, vault with two light bands). The tube element
+# shows its shell; the portal element is 20 m of open road, the portal wall
+# and 20 m of tube.
+def _tunnel(name, style, portal=False, **kw):
+    def build(col):
+        rs = road_section(style, tunnel=True, **kw)
+        sec = section_of(rs, name=name[3:])
+        h = 20.0 if portal else STRAIGHT_L / 2
+        mb = MB()
+        pl = Plan()
+        lay(pl, WORLD, -h, h, sec)
+        lay_ports(pl, WORLD, sec, -h, h)
+        pl.build(mb)
+        w = sec['full']
+        ss = [0.0, h] if portal else [-h, h]
+        tunnel_tube(mb, ident_xf(), ss, [w, w], [-w, -w], shell=[True],
+                    caps=(not portal, True))
+        if portal:
+            tunnel_portal(mb, ident_xf(), 0.0, w, -w, -1)
+        return mb.finish(name, col, [port('a', (-h, 0), 180, sec['name']),
+                                     port('b', (h, 0), 0, sec['name'])],
+                         dissolve=False)
+    build.__name__ = 'build_' + name[3:].lower()
+    return build
+
+
+TUNNEL_BUILDERS = [
+    _tunnel('RW_Tunnel_Motorway_2', 'motorway', oneway=True, lanes=2),
+    _tunnel('RW_Tunnel_Motorway_3', 'motorway', oneway=True, lanes=3),
+    _tunnel('RW_Tunnel_Main', 'main'),
+    _tunnel('RW_Tunnel_Ramp', 'ramp', oneway=True),
+    _tunnel('RW_Tunnel_Portal_Motorway_2', 'motorway', portal=True, oneway=True, lanes=2),
+    _tunnel('RW_Tunnel_Portal_Motorway_3', 'motorway', portal=True, oneway=True, lanes=3),
+    _tunnel('RW_Tunnel_Portal_Main', 'main', portal=True),
+    _tunnel('RW_Tunnel_Portal_Ramp', 'ramp', portal=True, oneway=True),
+]
+
+
+STYLE_BUILDERS = [
+    build_carriageway('RW_Straight_Carriageway_2', 2),
+    build_carriageway('RW_Straight_Carriageway_3', 3),
+    _style_straight('RW_Straight_Ramp', 'ramp', oneway=True),
+    _style_straight('RW_Straight_Ramp_2', 'ramp', oneway=True, lanes=2),
+    _style_straight('RW_Straight_Main', 'main'),
+    _style_straight('RW_Straight_Main_4', 'main', lanes=4),
+    _style_straight('RW_Straight_Minor', 'minor'),
+    _style_straight('RW_Straight_Lane', 'lane'),
+    _style_straight('RW_Straight_Service', 'service', lanes=1, oneway=True),
+    _style_straight('RW_Straight_Residential', 'residential'),
+    _style_straight('RW_Straight_Urban_Oneway', 'urban', oneway=True),
+    _style_straight('RW_Straight_Urban_NoSidewalk', 'urban', sidewalk=(False, False)),
+    _style_straight('RW_Straight_Country_Bridge', 'country', deck=True),
+    _style_straight('RW_Straight_Urban_Bridge', 'urban', deck=True),
+]
+
+
+# ---------------- curves (90 deg left turn) ----------------
 # Arc centre (0, R): entry port at the origin heading +X, exit port at
 # (R, R) heading +Y. Straights butt onto the ports.
-def _curve_path(radius):
-    return arc_path(0.0, radius, 0.0, radius, -90.0, 0.0, step_deg=4.0)
+def _curve(col, name, sec, radius, rails=False):
+    mb = MB()
+    xf = arc_xf(radius)
+    length = radius * math.pi / 2
+    ss = stations(0.0, length, radius * math.radians(
+        90.0 / arc_n(radius + sec['full'], 90.0)))
+    pl = Plan(xf=xf)
+    lay(pl, WORLD, 0.0, length, sec, cuts=ss)
+    lay_ports(pl, WORLD, sec, 0.0, length)
+    pl.build(mb)
+    if rails:
+        for sg in (1, -1):
+            rail_along(mb, xf, ss, sg * HWY_RAIL)
+    return mb.finish(name, col,
+                     [xf_port('a', xf, 0.0, sec['name'], out=False),
+                      xf_port('b', xf, length, sec['name'])], dissolve=False)
 
 
 def build_curve_urban(col):
-    mb = MB()
-    section_urban(mb, _curve_path(20.0))
-    return mb.finish('RW_Curve_Urban', col)
+    return _curve(col, 'RW_Curve_Urban', sec_urban(), 20.0)
 
 
 def build_curve_country(col):
-    mb = MB()
-    section_country(mb, _curve_path(30.0))
-    return mb.finish('RW_Curve_Country', col)
+    return _curve(col, 'RW_Curve_Country', sec_country(), 30.0)
 
 
 def build_curve_motorway(col):
-    mb = MB()
-    section_hwy(mb, _curve_path(75.0))
-    return mb.finish('RW_Curve_Motorway', col)
+    return _curve(col, 'RW_Curve_Motorway', sec_motorway(), 75.0, rails=True)
 
 
-# ---------------- polygon helpers (junctions) ----------------
-def _poly_area(pts):
-    """Signed area; positive for CCW."""
-    a = 0.0
-    n = len(pts)
-    for i in range(n):
-        x0, y0 = pts[i]
-        x1, y1 = pts[(i + 1) % n]
-        a += x0 * y1 - x1 * y0
-    return a / 2.0
-
-
-def ensure_ccw(pts):
-    return pts if _poly_area(pts) > 0 else list(reversed(pts))
-
-
-def _out_normal(a, b):
-    """Outward normal of edge a->b for a CCW polygon."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    l = math.hypot(dx, dy) or 1.0
-    return (dy / l, -dx / l)
-
-
-def _line_isect(p, r, q, s):
-    """Intersection of line p+t*r with line q+u*s (2-tuple math)."""
-    denom = r[0] * s[1] - r[1] * s[0]
-    if abs(denom) < 1e-12:
-        return None
-    t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / denom
-    return (p[0] + t * r[0], p[1] + t * r[1])
-
-
-def offset_poly(pts, d):
-    """Miter-offset a simple CCW polygon by d (outward if d > 0, inward if
-    d < 0). Vertex-for-vertex correspondence with the input is preserved, so
-    the result can be bridged against the input to form a band."""
-    pts = ensure_ccw(pts)
-    n = len(pts)
-    out = []
-    for i in range(n):
-        p0, p1, p2 = pts[(i - 1) % n], pts[i], pts[(i + 1) % n]
-        n_in = _out_normal(p0, p1)
-        n_out = _out_normal(p1, p2)
-        a = (p0[0] + n_in[0] * d, p0[1] + n_in[1] * d)
-        b = (p1[0] + n_in[0] * d, p1[1] + n_in[1] * d)
-        c = (p1[0] + n_out[0] * d, p1[1] + n_out[1] * d)
-        e = (p2[0] + n_out[0] * d, p2[1] + n_out[1] * d)
-        q = _line_isect(a, (b[0] - a[0], b[1] - a[1]), c,
-                        (e[0] - c[0], e[1] - c[1]))
-        out.append(q if q else (p1[0] + n_out[0] * d, p1[1] + n_out[1] * d))
-    return out
-
-
-def band(mb, inner, width, z0, z1, mat):
-    """Closed ring solid between `inner` and offset_poly(inner, width)."""
-    inner = ensure_ccw(inner)
-    outer = offset_poly(inner, width)
-    n = len(inner)
-    for i in range(n):
-        j = (i + 1) % n
-        ip0, ip1 = inner[i], inner[j]
-        op0, op1 = outer[i], outer[j]
-        mb.face([(ip0[0], ip0[1], z1), (ip1[0], ip1[1], z1),
-                 (op1[0], op1[1], z1), (op0[0], op0[1], z1)], mat)
-        mb.face([(ip0[0], ip0[1], z0), (op0[0], op0[1], z0),
-                 (op1[0], op1[1], z0), (ip1[0], ip1[1], z0)], mat)
-        mb.face([(op0[0], op0[1], z0), (op1[0], op1[1], z0),
-                 (op1[0], op1[1], z1), (op0[0], op0[1], z1)], mat)
-        mb.face([(ip0[0], ip0[1], z0), (ip0[0], ip0[1], z1),
-                 (ip1[0], ip1[1], z1), (ip1[0], ip1[1], z0)], mat)
-
-
-# ---------------- junction elements ----------------
-# Zebra stripes: standard European zebra = bars perpendicular to vehicle
-# travel (spanning the carriageway), repeated along the road. Flip
-# ZEBRA_ACROSS to False for the "parallel/ladder" alternative.
-ZEBRA_ACROSS = True
-ZEBRA_STRIPE_W = 0.4     # stripe width along travel
-ZEBRA_PITCH = 1.0        # stripe repeat along travel
-
-
-def cross_poly(W, L):
-    h = W / 2.0
-    return [(L, h), (h, h), (h, L), (-h, L), (-h, h), (-L, h),
-            (-L, -h), (-h, -h), (-h, -L), (h, -L), (h, -h), (L, -h)]
-
-
-def t_poly(W, L):
-    h = W / 2.0
-    return [(L, -h), (L, h), (h, h), (h, L), (-h, L), (-h, h),
-            (-L, h), (-L, -h)]
-
-
+# ---------------- junctions ----------------
 CROSS_LEGS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 T_LEGS = [(1, 0), (-1, 0), (0, 1)]
 
 
-def _leg_strips(mb, u, W, L, urban):
-    """Sidewalk + verge (urban) or verge (country) boxes along one leg,
-    stopping at the leg end so the port stays open."""
-    dx, dy = u
-    px, py = -dy, dx
-    h = W / 2.0
-    s0, s1 = h, L
-    length = s1 - s0
-    cmid = (s0 + s1) / 2.0
-    along_x = abs(dx) > 0.5
+def _build_junction(col, name, sec, r, L, legs, urban):
+    """Junction centred on the origin, legs along the axes, ports at L.
 
-    def place(lat_c, z0, z1, thick, mat):
-        cx = cmid * dx + lat_c * px
-        cy = cmid * dy + lat_c * py
-        sx = length if along_x else thick
-        sy = thick if along_x else length
-        mb.box(cx, cy, z0, z1, sx, sy, mat)
-
-    for sgn in (1, -1):
-        if urban:
-            place(sgn * (h + URB_SW / 2), -T, URB_SH, URB_SW, 'Sidewalk')
-            place(sgn * (h + URB_SW + URB_VW / 2), -0.06, 0.0, URB_VW, 'Grass')
-        else:
-            place(sgn * (h + CUN_VW / 2), -0.06, 0.0, CUN_VW, 'Grass')
-
-
-def _zebra(mb, u, h):
-    dx, dy = u
-    along_x = abs(dx) > 0.5
-    s0, s1 = h + 0.5, h + 2.5          # band extent along travel
-    depth = (s0 + s1) / 2.0            # band centre along travel
-    if ZEBRA_ACROSS:
-        # bars span the carriageway, repeated along travel
-        s = s0
-        while s <= s1 + 1e-6:
-            if along_x:
-                mb.box(s, 0, MZ, MZ + MT, ZEBRA_STRIPE_W, 2 * h, 'MarkWhite')
-            else:
-                mb.box(0, s, MZ, MZ + MT, 2 * h, ZEBRA_STRIPE_W, 'MarkWhite')
-            s += ZEBRA_PITCH
-    else:
-        # bars run along travel, repeated across the carriageway
-        lat = -h + 0.5
-        while lat <= h - 0.5 + 1e-6:
-            if along_x:
-                mb.box(depth, lat, MZ, MZ + MT, s1 - s0, ZEBRA_STRIPE_W,
-                       'MarkWhite')
-            else:
-                mb.box(lat, depth, MZ, MZ + MT, ZEBRA_STRIPE_W, s1 - s0,
-                       'MarkWhite')
-            lat += ZEBRA_PITCH
-
-
-def _stop_line(mb, u, h):
-    """Solid bar across the inbound (right-hand-traffic) half of the leg."""
-    dx, dy = u
-    px, py = -dy, dx
-    s = h + 4.0
-    lat_c = (0.2 + h) / 2.0
-    cx = s * dx + lat_c * px
-    cy = s * dy + lat_c * py
-    span = h - 0.2
-    if abs(dx) > 0.5:
-        mb.box(cx, cy, MZ, MZ + MT, 0.4, span, 'MarkWhite')
-    else:
-        mb.box(cx, cy, MZ, MZ + MT, span, 0.4, 'MarkWhite')
-
-
-def _build_junction(col, name, poly, W, L, legs, urban):
+    Pavement: the legs' carriageways plus a rounded corner (radius r)
+    between neighbouring legs; kerb, sidewalk and verge follow the corner.
+    Urban = signalised: zebra and stop line on every leg. Country = the
+    X road has priority, the Y legs give way."""
     mb = MB()
-    mb.poly_slab(offset_poly(poly, -0.02), -T, 0.0, 'Asphalt')
-    for u in legs:
-        _leg_strips(mb, u, W, L, urban)
-        h = W / 2.0
-        dx, dy = u
-        s_from = h + (5.0 if urban else 1.0)
-        path = [Vector((s_from * dx, s_from * dy, 0)),
-                Vector(((L - 0.5) * dx, (L - 0.5) * dy, 0))]
-        d, g = (DASH_U, GAP_U) if urban else (DASH_C, GAP_C)
-        mark_dashes(mb, path, 0.0, LW, d, g, z0=MZ, z1=MZ + MT)
+    pl = Plan()
+    h, a = sec['half'], sec['half'] + r
+    legset = set(legs)
+    outer = [s for s in sec['spans'] if s[0] >= h - 1e-9 and s[1] > h]
+    for d in legs:
+        fr = Frame((0, 0), d)
+        pl.strip(fr, 0.0, a, -h, h, 'Asphalt')
+        lay(pl, fr, a, L, sec, skip=('centre',))
+        lay_ports(pl, fr, sec, L)
+    # a side without a leg: the through road's kerb / verge runs straight on
+    for q in CROSS_LEGS:
+        if q not in legset:
+            lay(pl, Frame((0, 0), (q[1], -q[0])), -a, a, sec, side=1)
+    # rounded corners between neighbouring legs
+    for sx in (1, -1):
+        for sy in (1, -1):
+            if (sx, 0) not in legset or (0, sy) not in legset:
+                continue
+            c = (sx * a, sy * a)
+            mid = math.degrees(math.atan2(-sy, -sx))
+            a0, a1 = mid - 45.0, mid + 45.0
+            n = arc_n(r, 90.0)
+            pl.poly([(sx * h, sy * h)] + arc_pts(c, r, a0, a1, n), 'Asphalt')
+            for u0, u1, mat, z in outer:
+                pl.arc(c, r - (u1 - h), r - (u0 - h), a0, a1, mat, z, n)
+            for lname, u, w, mat, _dash in sec['lines']:
+                if lname.startswith('edge') and u > 0:
+                    pl.arc(c, r + (h - u) - w / 2, r + (h - u) + w / 2,
+                           a0, a1, mat, 0.0, n)
+    # markings
+    dash = (DASH_U, GAP_U) if urban else (DASH_C, GAP_C)
+    for d in legs:
+        fr = Frame((0, 0), d)
         if urban:
-            _zebra(mb, u, h)
-            _stop_line(mb, u, h)
-    return mb.finish(name, col)
+            zebra(pl, fr, a + 0.5, a + 0.5 + ZEBRA_LEN, h)
+            s_stop = a + 0.5 + ZEBRA_LEN + 1.0
+            # the inbound lane is on the left of the outward direction
+            pl.strip(fr, s_stop, s_stop + 0.4, 0.0, h, 'MarkWhite')
+            lay_line(pl, fr, s_stop + 0.4, L, 0.0, LW, 'MarkWhite', dash)
+        elif d[0] != 0:                 # priority road
+            lay_line(pl, fr, a, L, 0.0, LW, 'MarkWhite', dash)
+        else:                           # side road gives way
+            teeth(pl, fr, h + 0.25, h + 0.85, 0.15, h - 0.1)
+            lay_line(pl, fr, h + 0.85, h + 0.85 + 10.0, 0.0)
+            lay_line(pl, fr, h + 0.85 + 10.0, L, 0.0, LW, 'MarkWhite', dash)
+    pl.build(mb)
+    ports = [port('leg%d' % i, (L * d[0], L * d[1]),
+                  math.degrees(math.atan2(d[1], d[0])), sec['name'])
+             for i, d in enumerate(legs)]
+    return mb.finish(name, col, ports)
 
 
 def build_cross_urban(col):
-    return _build_junction(col, 'RW_Cross_Urban', cross_poly(URB_W, 25.0),
-                           URB_W, 25.0, CROSS_LEGS, True)
+    return _build_junction(col, 'RW_Cross_Urban', sec_urban(), URB_FILLET,
+                           25.0, CROSS_LEGS, True)
 
 
 def build_cross_country(col):
-    return _build_junction(col, 'RW_Cross_Country', cross_poly(CUN_W, 25.0),
-                           CUN_W, 25.0, CROSS_LEGS, False)
+    return _build_junction(col, 'RW_Cross_Country', sec_country(), CUN_FILLET,
+                           25.0, CROSS_LEGS, False)
 
 
 def build_t_urban(col):
-    return _build_junction(col, 'RW_T_Urban', t_poly(URB_W, 25.0),
-                           URB_W, 25.0, T_LEGS, True)
+    return _build_junction(col, 'RW_T_Urban', sec_urban(), URB_FILLET,
+                           25.0, T_LEGS, True)
 
 
 def build_t_country(col):
-    return _build_junction(col, 'RW_T_Country', t_poly(CUN_W, 25.0),
-                           CUN_W, 25.0, T_LEGS, False)
+    return _build_junction(col, 'RW_T_Country', sec_country(), CUN_FILLET,
+                           25.0, T_LEGS, False)
 
 
 # ---------------- roundabouts ----------------
-def _yield_teeth(mb, dx, dy, r_out, lw):
-    """Row of give-way triangles at a leg entry, apex pointing inward."""
-    px, py = -dy, dx
-    r_e = r_out + 0.6
-    span = lw - 1.0
-    n = max(2, int(span / 0.6))
-    z = 0.003 + MZ
-    for k in range(n):
-        lat = -span / 2 + span * (k + 0.5) / n
-        apex = ((r_e - 0.6) * dx + lat * px, (r_e - 0.6) * dy + lat * py, z)
-        bl = ((r_e + 0.2) * dx + (lat - 0.25) * px,
-              (r_e + 0.2) * dy + (lat - 0.25) * py, z)
-        br = ((r_e + 0.2) * dx + (lat + 0.25) * px,
-              (r_e + 0.2) * dy + (lat + 0.25) * py, z)
-        mb.face([apex, bl, br], 'MarkWhite')
+def _build_roundabout(col, name, ir, rw, ll, r_entry, r_exit, isl_b, isl_l,
+                      apron=1.5):
+    """Roundabout with four country-road legs on the axes.
 
-
-def _build_roundabout(col, name, ir, rw, lw, ll):
+    ir = inner radius of the ring carriageway, rw = its width, ll = leg
+    length beyond the ring. Each leg flares into the ring with an entry
+    (r_entry) and an exit (r_exit) curve tangent to both, and carries a
+    kerbed splitter island (half-width isl_b at the ring, length isl_l).
+    Traffic circulates counter-clockwise: the entry lane is on the left of
+    a leg's outward direction, and only it gets the give-way teeth."""
     mb = MB()
-    r_out = ir + rw
-    # island: concrete curb ring + grass core
-    mb.annulus(-T, 0.15, ir - 0.3, ir, 'Concrete', segs=64)
-    mb.cyl(0, 0, -T, 0.15, ir - 0.3, 'Grass', segs=48)
-    # ring carriageway
-    mb.annulus(-T, 0.0, ir, r_out, 'Asphalt', segs=64)
-    # four legs (axis-aligned), raised 3 mm over the ring to avoid z-fighting
-    radmid = r_out + (ll - 1.0) / 2.0
-    length = ll + 1.0
-    for ang in (0, 90, 180, 270):
-        a = math.radians(ang)
-        dx, dy = math.cos(a), math.sin(a)
-        along_x = abs(dx) > 0.5
-        sx = length if along_x else lw
-        sy = lw if along_x else length
-        mb.box(radmid * dx, radmid * dy, -T + 0.003, 0.003, sx, sy, 'Asphalt')
-        s0, s1 = r_out + 1.0, r_out + ll - 0.5
-        path = [Vector((s0 * dx, s0 * dy, 0)), Vector((s1 * dx, s1 * dy, 0))]
-        mark_dashes(mb, path, 0.0, LW, DASH_C, GAP_C,
-                    z0=0.003 + MZ, z1=0.003 + MZ + MT)
-        _yield_teeth(mb, dx, dy, r_out, lw)
-    return mb.finish(name, col)
+    pl = Plan()
+    sec = sec_country()
+    h, vw = sec['half'], CUN_VW
+    R = ir + rw
+    n_ring = 4 * int(math.ceil(arc_n(R + vw, 360.0) / 4.0))
+    e_off = EDGE_IN                       # edge line centre from the edge
+    s_in = math.sqrt(R * R - h * h) - 1.0  # leg edge, well inside the ring
+    s_port = R + ll
+    frames = [Frame((0, 0), (math.cos(math.radians(a)),
+                             math.sin(math.radians(a))))
+              for a in (0, 90, 180, 270)]
+    # fillet circles in leg coordinates: side +1 = entry, -1 = exit
+    fil = {}
+    for sg, rf in ((1, r_entry), (-1, r_exit)):
+        sc = math.sqrt((R + rf) ** 2 - (h + rf) ** 2)
+        phi = math.degrees(math.atan2(h + rf, sc))   # where it meets the ring
+        fil[sg] = (rf, sc, phi)
+    s_f = max(f[1] for f in fil.values())
+
+    # 1. verge under everything
+    pl.disc((0, 0), R + vw, 'Grass', 0.0, n_ring)
+    for fr in frames:
+        pl.strip(fr, s_in, s_f, -h, h, 'Asphalt')      # throat
+        lay(pl, fr, s_f, s_port, sec, skip=('centre',))
+        lay_ports(pl, fr, sec, s_port)
+        for sg, (rf, sc, phi) in fil.items():
+            lay(pl, fr, sc, s_f, sec, side=sg)
+            a_leg = -90.0 * sg                  # tangent point on the leg
+            a_ring = -sg * (180.0 - phi)        # tangent point on the ring
+            n = arc_n(rf, a_ring - a_leg)
+            pl.arc((sc, sg * (h + rf)), rf - vw, rf, a_leg, a_ring, 'Grass',
+                   0.0, n, fr)
+    # 2. pavement: ring and flares
+    pl.disc((0, 0), R, 'Asphalt', 0.0, n_ring)
+    for fr in frames:
+        for sg, (rf, sc, phi) in fil.items():
+            c = (sc, sg * (h + rf))
+            a_leg, a_ring = -90.0 * sg, -sg * (180.0 - phi)
+            n = arc_n(rf, a_ring - a_leg)
+            arc = arc_pts(c, rf, a_leg, a_ring, n)
+            tx, ty = arc[-1]
+            pl.poly(arc + [(tx * 0.93, ty * 0.93), (s_in, sg * h)], 'Asphalt',
+                    0.0, fr)
+            # edge line along the flare, tangent to leg and ring edge lines
+            pl.arc(c, rf + e_off - LW / 2, rf + e_off + LW / 2, a_leg, a_ring,
+                   'MarkWhite', 0.0, n, fr)
+    # 3. ring lines: inner edge all round, outer edge between the legs
+    pl.arc((0, 0), ir + e_off - LW / 2, ir + e_off + LW / 2, 0.0, 360.0,
+           'MarkWhite', 0.0, n_ring)
+    for k in range(4):
+        a0 = 90.0 * k + fil[1][2]
+        a1 = 90.0 * (k + 1) - fil[-1][2]
+        if a1 > a0 + 0.5:
+            pl.arc((0, 0), R - e_off - LW / 2, R - e_off + LW / 2, a0, a1,
+                   'MarkWhite')
+    if rw >= 10.0:                        # two-lane ring: dashed lane line
+        rm = ir + rw / 2
+        n = max(4, int(round(2 * math.pi * rm / 12.0)))
+        for i in range(n):
+            a0 = 360.0 * (i + 0.25) / n
+            pl.arc((0, 0), rm - LW / 2, rm + LW / 2, a0, a0 + 180.0 / n,
+                   'MarkWhite')
+    # 4. legs: centre line, splitter island, give-way teeth on the entry
+    r_base = R + 0.6
+    s_tip = R + isl_l
+    for fr in frames:
+        lay_line(pl, fr, s_tip + 1.0, s_tip + 9.0, 0.0)
+        lay_line(pl, fr, s_tip + 9.0, s_port, 0.0, LW, 'MarkWhite',
+                 (DASH_C, GAP_C))
+        beta = math.asin(isl_b / r_base)
+        isl = [(r_base * math.cos(beta * t), r_base * math.sin(beta * t))
+               for t in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+        isl += [(s_tip, 0.25), (s_tip + 0.35, 0.0), (s_tip, -0.25)]
+        pl.poly(isl, 'Kerb', URB_SH, fr)
+        rf, sc, phi = fil[1]
+        cx, cy = sc, h + rf
+        r0, r1 = R - e_off - LW / 2, R - e_off - LW / 2 + 0.6
+        da = math.degrees(0.75 / R)                    # tooth pitch
+        hw = math.degrees(0.25 / R)                    # half base
+        ang = math.degrees(math.asin((isl_b + 0.45) / R))
+        while ang < phi:
+            ar = math.radians(ang)
+            tip = (r1 * math.cos(ar), r1 * math.sin(ar))
+            chk = ((r1 + 0.25) * math.cos(ar), (r1 + 0.25) * math.sin(ar))
+            if math.hypot(chk[0] - cx, chk[1] - cy) < rf + e_off:
+                break                      # the flare has become too narrow
+            b0, b1 = math.radians(ang - hw), math.radians(ang + hw)
+            pl.poly([(r0 * math.cos(b0), r0 * math.sin(b0)), tip,
+                     (r0 * math.cos(b1), r0 * math.sin(b1))], 'MarkWhite',
+                    0.0, fr)
+            ang += da
+    # 5. central island: overrunnable apron, kerb, grass
+    if apron > 0:
+        pl.disc((0, 0), ir, 'Sidewalk', 0.03, n_ring)
+    pl.disc((0, 0), ir - apron, 'Kerb', 0.15, n_ring)
+    pl.disc((0, 0), ir - apron - 0.3, 'Grass', 0.15, n_ring)
+    pl.build(mb)
+    ports = [port('leg%d' % i, fr.pt(s_port, 0.0), 90.0 * i, sec['name'])
+             for i, fr in enumerate(frames)]
+    return mb.finish(name, col, ports)
 
 
 def build_roundabout_s(col):
-    return _build_roundabout(col, 'RW_Roundabout_S', 7.0, 7.5, 6.0, 20.0)
+    return _build_roundabout(col, 'RW_Roundabout_S', 7.0, 7.5, 20.0,
+                             12.0, 15.0, 1.0, 5.0)
 
 
 def build_roundabout_m(col):
-    return _build_roundabout(col, 'RW_Roundabout_M', 13.0, 9.0, 7.0, 25.0)
+    return _build_roundabout(col, 'RW_Roundabout_M', 13.0, 9.0, 25.0,
+                             15.0, 20.0, 1.25, 7.0)
 
 
 def build_roundabout_l(col):
-    return _build_roundabout(col, 'RW_Roundabout_L', 21.0, 11.0, 8.0, 30.0)
+    return _build_roundabout(col, 'RW_Roundabout_L', 21.0, 11.0, 30.0,
+                             20.0, 25.0, 1.5, 9.0, apron=0.0)
 
 
 # ---------------- multi-level motorway ----------------
-def _ramp_piers(mb, path, min_z=1.2, every=8):
-    for i in range(0, len(path), every):
-        p = path[i]
-        if p.z > min_z:
-            mb.box(p.x, p.y, 0.0, p.z - T, 1.6, 1.6, 'ConcreteDark')
-
-
 def build_overpass(col):
-    """Motorway (upper, along +Y) crossing a country road (lower, along +X)."""
+    """Motorway (upper, along +Y) crossing a country road (lower, along +X)
+    on two wall piers that stand clear of the lower road's verges."""
     mb = MB()
-    L = 50.0                       # lower road length
-    hl = 25.0                      # upper deck half-length
-    deck_w = 2 * HWY_HALF + 1.6
-    soffit = DECK_Z - T - DECK_DEPTH
-    section_country(mb, straight_path(L, 0.0))
-    mb.box(0, 0, soffit, DECK_Z - T, deck_w, 2 * hl, 'Concrete')
-    section_hwy(mb, [Vector((0, -hl, DECK_Z)), Vector((0, hl, DECK_Z))],
-                rails=False)
-    for sgn in (1, -1):
-        mb.box(sgn * (HWY_HALF + 0.55), 0, soffit, DECK_Z + 0.9, 0.4, 2 * hl,
-               'Concrete')
-    for ys in (1, -1):
-        mb.box(0, ys * 8.0, soffit - 1.0, soffit, deck_w, 1.5, 'Concrete')
-        for xs in (1, -1):
-            mb.box(xs * 8.0, ys * 8.0, 0.0, soffit - 1.0, 1.5, 1.5,
-                   'ConcreteDark')
-    return mb.finish('RW_Overpass_Motorway', col)
+    h = STRAIGHT_L / 2
+    low, up = sec_country(), sec_motorway(bridge=True)
+    pl = Plan()
+    lay(pl, WORLD, -h, h, low)
+    lay_ports(pl, WORLD, low, -h, h)
+    pl.build(mb)
+    # upper deck: drawn along +X, turned to +Y and lifted
+    _bridge_deck(mb, up, lambda s, u, z: (-u, s, z + DECK_Z), -h, h)
+    for sg in (1, -1):
+        mb.box(-(HWY_HALF - 0.75), HWY_HALF - 0.75, sg * 8.0 - 0.5,
+               sg * 8.0 + 0.5, 0.0, DECK_CLEAR, 'ConcreteDark', top=False)
+    return mb.finish('RW_Overpass_Motorway', col,
+                     [port('low_a', (-h, 0), 180, low['name']),
+                      port('low_b', (h, 0), 0, low['name']),
+                      port('up_a', (0, -h, DECK_Z), 270, up['name']),
+                      port('up_b', (0, h, DECK_Z), 90, up['name'])])
+
+
+def _ramp(col, name, xf, length, step):
+    """One-lane ramp on its own deck, rising from the ground to deck level
+    with level ends; columns where it is clear of the ground."""
+    mb = MB()
+    sec = sec_ramp()
+    ss = stations(0.0, length, step)
+    pl = Plan(xf=xf, skirt=RAMP_DEPTH, skirt_mat='Concrete',
+              soffit='Concrete')
+    lay(pl, WORLD, 0.0, length, sec, cuts=ss)
+    lay_ports(pl, WORLD, sec, 0.0, length)
+    pl.build(mb)
+    for sg in (1, -1):
+        rail_along(mb, xf, ss, sg * RAMP_RAIL)
+    n = max(1, int(round(length / 20.0)))
+    for k in range(n):
+        x, y, z = xf(length * (k + 0.5) / n, 0.0, 0.0)
+        if z - RAMP_DEPTH > 1.0:
+            mb.cyl(x, y, 0.0, z - RAMP_DEPTH + 0.08, 0.6, 'ConcreteDark',
+                   segs=12, top=False)
+    return mb.finish(name, col,
+                     [xf_port('a', xf, 0.0, sec['name'], out=False),
+                      xf_port('b', xf, length, sec['name'])], dissolve=False)
 
 
 def build_ramp_loop(col):
-    """270 deg loop ramp (helix) rising from ground to deck level."""
-    mb = MB()
-    R = 25.0
-    path = helix_path(0, 0, R, 0, 270, 0.0, DECK_Z, step_deg=6.0)
-    sweep(mb, path, rect_profile(-RAMP_W / 2, RAMP_W / 2, -T, 0.0), 'Asphalt')
-    for sgn in (1, -1):
-        guardrail(mb, path, sgn * (RAMP_W / 2 + 0.15))
-    _ramp_piers(mb, path)
-    return mb.finish('RW_Ramp_Loop', col)
+    """270 deg loop ramp (radius 25 m) rising from the ground to deck level."""
+    radius = 25.0
+    length = radius * math.radians(270.0)
+    return _ramp(col, 'RW_Ramp_Loop', arc_xf(radius, DECK_Z, length), length,
+                 radius * math.radians(5.0))
 
 
 def build_ramp_flyover(col):
-    """Directional (flyover) ramp: sweeping curve rising ground -> deck."""
+    """Directional ramp: a sweeping 90 deg left curve rising to deck level."""
+    ctrl = ((0, 0), (50, 0), (100, 30), (100, 80))
+    pts = []
+    for i in range(401):
+        t = i / 400.0
+        it = 1.0 - t
+        w = (it ** 3, 3 * it * it * t, 3 * it * t * t, t ** 3)
+        pts.append((sum(k * c[0] for k, c in zip(w, ctrl)),
+                    sum(k * c[1] for k, c in zip(w, ctrl))))
+    xf, length = polyline_xf(pts, DECK_Z)
+    return _ramp(col, 'RW_Ramp_Flyover', xf, length, 3.0)
+
+
+# ---------------- entry / exit lanes ----------------
+def _build_slip(col, name, lane_len, is_exit):
+    """Full 2x2 motorway with an acceleration (entry) or deceleration (exit)
+    lane on the right of the carriageway that travels +X (the -Y one).
+
+    Entry, in travel direction: the ramp arrives alongside (ramp port at
+    x = 0), a painted nose (GORE) leads its lane next to the slow lane, the
+    lane runs parallel for lane_len behind a wide dashed line, then tapers
+    out (TAPER). The exit is the same drawing run backwards: taper, lane,
+    nose, ramp port at the far end. Chevrons point at oncoming traffic."""
     mb = MB()
-    path = bezier_path(Vector((0, 0, 0)), Vector((50, 0, 2.0)),
-                       Vector((90, 30, 4.5)), Vector((100, 80, DECK_Z)), n=40)
-    sweep(mb, path, rect_profile(-RAMP_W / 2, RAMP_W / 2, -T, 0.0), 'Asphalt')
-    for sgn in (1, -1):
-        guardrail(mb, path, sgn * (RAMP_W / 2 + 0.15))
-    _ramp_piers(mb, path)
-    return mb.finish('RW_Ramp_Flyover', col)
+    pl = Plan()
+    sec = sec_motorway()
+    total = GORE + lane_len + TAPER + SLIP_TAIL
+    y_ramp = -(HWY_HALF + RAMP_W / 2)            # ramp axis at its port
+    y_edge = -HWY_EDGE_OUT                       # slow lane's right line
+    y_lane = y_edge - HWY_LANE                   # added lane's right line
+    ramp_l = y_ramp + (RAMP_W / 2 - EDGE_IN)     # ramp lane lines at the port
+    ramp_r = y_ramp - (RAMP_W / 2 - EDGE_IN)
 
+    def tt(x):
+        return total - x if is_exit else x
 
-# ---------------- entry / exit ramps (single-direction motorway) ----------
-def _add_lane(mb, x0, x1, taper_from, taper_to, lane_w):
-    """Acceleration/deceleration lane added on the right (+y) of a single
-    carriageway of half-width h, from x0..x1. The lane's outer edge tapers
-    from the carriageway edge at `taper_from` out to full width at
-    `taper_to`, then runs parallel to x1."""
-    h = HWY_CARW / 2.0
-    mb.box((x0 + x1) / 2, 0, -T, 0, x1 - x0, HWY_CARW, 'Asphalt')
-    mb.poly_slab([(taper_from, h), (taper_to, h + lane_w),
-                  (x1, h + lane_w), (x1, h)], -T, 0.0, 'Asphalt')
-    # taper line, lane outer edge line, dashed separation
-    mark_strip(mb, [Vector((taper_from, h, 0)), Vector((taper_to, h + lane_w, 0))],
-               0.0, LW)
-    mark_strip(mb, [Vector((taper_to, h + lane_w, 0)), Vector((x1, h + lane_w, 0))],
-               0.0, LW)
-    mark_dashes(mb, [Vector((taper_to, h, 0)), Vector((x1, h, 0))], 0.0, LW,
-                DASH_H, GAP_H)
-    # median barrier on the left edge
-    mb.box((x0 + x1) / 2, -h - 0.25, -0.02, 0.8, x1 - x0, 0.5, 'Concrete')
+    def shape(x):
+        """(gore line or None, right edge line, footprint edge, verge
+        width, rail offset from the footprint edge) at x."""
+        t = tt(x)
+        if t <= GORE:
+            f = smooth(t / GORE)
+            return (ramp_l + (y_edge - ramp_l) * f,
+                    ramp_r + (y_lane - ramp_r) * f,
+                    ramp_r + (y_lane - ramp_r) * f - (EDGE_IN + (3.0 - EDGE_IN) * f),
+                    HWY_VERGE * f, 0.10 + 0.15 * f)
+        if t <= GORE + lane_len:
+            return None, y_lane, y_lane - 3.0, HWY_VERGE, 0.25
+        f = smooth((t - GORE - lane_len) / TAPER)
+        ln = y_lane + HWY_LANE * f
+        return None, ln, ln - 3.0, HWY_VERGE, 0.25
+
+    def x_of(t):
+        return total - t if is_exit else t
+
+    lay(pl, WORLD, 0.0, total, sec, skip=('edge_outR',))
+    pl.port((0.0, ramp_r - 1.0), (0.0, HWY_HALF + 0.05))
+    pl.port((total, ramp_r - 1.0), (total, HWY_HALF + 0.05))
+    # stations in t, mapped to x in ascending order
+    ts = (stations(0.0, GORE, 5.0) + [GORE + lane_len]
+          + stations(GORE + lane_len, GORE + lane_len + TAPER, 5.0)[1:]
+          + [total])
+    xs = sorted(x_of(t) for t in ts)
+    for xa, xb in zip(xs, xs[1:]):
+        ma, la, ea, va, _ra = shape(xa)
+        mb_, lb, eb, vb, _rb = shape(xb)
+        pl.poly([(xa, -HWY_HALF + 1.0), (xb, -HWY_HALF + 1.0),
+                 (xb, eb + vb), (xa, ea + va)], 'Asphalt')
+        pl.poly([(xa, ea + va), (xb, eb + vb), (xb, eb), (xa, ea)], 'Grass')
+        pl.poly([(xa, la + LW / 2), (xb, lb + LW / 2), (xb, lb - LW / 2),
+                 (xa, la - LW / 2)], 'MarkWhite')
+        if ma is not None and mb_ is not None:
+            pl.poly([(xa, ma + LW / 2), (xb, mb_ + LW / 2),
+                     (xb, mb_ - LW / 2), (xa, ma - LW / 2)], 'MarkWhite')
+    # slow lane's right line: solid along the nose, wide dashes along the lane
+    g0, g1 = sorted((x_of(0.0), x_of(GORE)))
+    lay_line(pl, WORLD, g0, g1, y_edge)
+    l0, l1 = sorted((x_of(GORE), x_of(GORE + lane_len)))
+    lay_line(pl, WORLD, l0, l1, y_edge, LW_WIDE, 'MarkWhite', (DASH_H, GAP_H))
+    # chevrons in the nose, tips pointing upstream (-X)
+    th = 0.6
+    xc = g0 + 3.0
+    while xc < g1 - 3.0:
+        yh = y_edge - 0.25
+        w = yh - (shape(xc)[0] + 0.25)
+        xe = xc + w                      # arm ends, downstream of the tip
+        if w >= 0.8 and xe + th < g1 and shape(xe + th)[0] + 0.25 < yh - 0.5:
+            ym = yh - w / 2
+            pl.poly([(xe, yh), (xc, ym), (xe, shape(xe)[0] + 0.25),
+                     (xe + th, shape(xe + th)[0] + 0.25), (xc + th, ym),
+                     (xe + th, yh)], 'MarkWhite')
+        xc += 4.0
+    pl.build(mb)
+    guardrail(mb, [(0.0, HWY_RAIL, 0.0), (total, HWY_RAIL, 0.0)])
+    guardrail(mb, [(x, shape(x)[2] + shape(x)[4], 0.0) for x in xs])
+    x_ramp = total if is_exit else 0.0
+    return mb.finish(name, col,
+                     [port('a', (0, 0), 180, sec['name']),
+                      port('b', (total, 0), 0, sec['name']),
+                      port('ramp', (x_ramp, y_ramp), 0 if is_exit else 180,
+                           'ramp')])
 
 
 def build_ramp_entry(col):
-    """On-ramp acceleration lane alongside a single-direction motorway."""
-    mb = MB()
-    _add_lane(mb, -100.0, 100.0, -70.0, -30.0, 3.75)
-    return mb.finish('RW_Ramp_Entry', col)
+    """Entry: ramp port, painted nose, 200 m acceleration lane, taper."""
+    return _build_slip(col, 'RW_Ramp_Entry', ACC, False)
 
 
 def build_ramp_exit(col):
-    """Off-ramp deceleration lane; painted gore where the exit splits off."""
-    mb = MB()
-    _add_lane(mb, -100.0, 100.0, -100.0, -60.0, 3.75)
-    h = HWY_CARW / 2.0
-    # gore: painted chevron triangle at the downstream split-off nose
-    mb.face([(100.0, h, MZ), (100.0, h + 3.75, MZ), (82.0, h + 3.75, MZ)],
-            'MarkWhite')
-    return mb.finish('RW_Ramp_Exit', col)
+    """Exit: taper, 150 m deceleration lane, painted nose, ramp port."""
+    return _build_slip(col, 'RW_Ramp_Exit', DEC, True)
 
 
 # ---------------- props ----------------
 def build_streetlight(col):
     mb = MB()
-    mb.cyl(0, 0, 0.0, 0.3, 0.35, 'ConcreteDark', segs=12)     # base
-    mb.cyl(0, 0, 0.3, 9.0, 0.14, 'MetalDark', segs=12)        # pole
-    mb.box(0, 1.4, 8.88, 9.12, 0.12, 2.8, 'MetalDark')        # arm
-    mb.box(0, 2.7, 8.72, 8.95, 0.45, 0.9, 'SignalBody')       # head
-    mb.box(0, 2.7, 8.66, 8.72, 0.35, 0.7, 'LampGlow')         # lens
+    mb.cyl(0, 0, 0.0, 0.3, 0.35, 'ConcreteDark')                 # base
+    mb.cyl(0, 0, 0.3, 9.05, 0.14, 'MetalDark')                   # pole
+    mb.box(-0.06, 0.06, 0.10, 2.80, 8.80, 8.95, 'MetalDark',
+           bottom=True)                                          # arm
+    mb.box(-0.225, 0.225, 2.25, 3.15, 8.70, 8.90, 'SignalBody',
+           bottom=True)                                          # head
+    mb.box(-0.175, 0.175, 2.35, 3.05, 8.66, 8.70, 'LampGlow',
+           top=False, bottom=True)                               # lens
     return mb.finish('RW_Streetlight', col)
 
 
 def build_traffic_light(col):
     mb = MB()
-    mb.cyl(0, 0, 0.0, 0.3, 0.30, 'ConcreteDark', segs=12)
-    mb.cyl(0, 0, 0.3, 6.0, 0.12, 'MetalDark', segs=12)
-    mb.box(0, 2.0, 5.85, 6.05, 0.10, 4.0, 'MetalDark')        # mast arm
-    hy = 3.9
-    mb.box(0, hy, 4.6, 5.6, 0.35, 0.30, 'SignalBody')         # head
-    for zc, mat in ((5.35, 'LightRed'), (5.0, 'LightAmber'),
-                    (4.65, 'LightGreen')):
-        mb.box(0, hy - 0.16, zc - 0.12, zc + 0.12, 0.20, 0.04, mat)
+    mb.cyl(0, 0, 0.0, 0.3, 0.30, 'ConcreteDark')
+    mb.cyl(0, 0, 0.3, 6.0, 0.12, 'MetalDark')
+    mb.box(-0.05, 0.05, 0.10, 4.0, 5.80, 5.92, 'MetalDark',
+           bottom=True)                                          # mast arm
+    mb.box(-0.175, 0.175, 3.75, 4.05, 4.72, 5.86, 'SignalBody',
+           bottom=True)                                          # head
+    for zc, mat in ((5.55, 'LightRed'), (5.20, 'LightAmber'),
+                    (4.85, 'LightGreen')):
+        mb.box(-0.10, 0.10, 3.71, 3.76, zc - 0.12, zc + 0.12, mat,
+               bottom=True)
     return mb.finish('RW_TrafficLight', col)
 
 
 def build_guardrail_straight(col):
     mb = MB()
-    guardrail(mb, straight_path(50.0), 0.0)
+    guardrail(mb, [(-STRAIGHT_L / 2, 0, 0), (STRAIGHT_L / 2, 0, 0)])
     return mb.finish('RW_Guardrail_Straight', col)
 
 
 def build_barrier_twc(col):
+    """Concrete barrier, 50 m; the underside is left open."""
     mb = MB()
     prof = [(-0.40, 0.0), (0.40, 0.0), (0.12, 0.80), (-0.12, 0.80)]
-    sweep(mb, straight_path(50.0), prof, 'Concrete')
+    mb.sweep([(-STRAIGHT_L / 2, 0, 0), (STRAIGHT_L / 2, 0, 0)],
+             prof, 'Concrete', skip=(0,))
     return mb.finish('RW_Barrier_TWC', col)
 
 
 def build_bridge_pier(col):
     mb = MB()
-    mb.box(0, 0, 0.0, 5.0, 1.2, 8.0, 'ConcreteDark')          # wall pier
-    mb.box(0, 0, 5.0, 5.6, 2.2, 9.0, 'Concrete')              # cap beam
+    mb.box(-0.6, 0.6, -4.0, 4.0, 0.0, 5.0, 'ConcreteDark', top=False)  # wall
+    mb.box(-1.1, 1.1, -4.5, 4.5, 5.0, 5.6, 'Concrete', bottom=True)    # cap
     return mb.finish('RW_Bridge_Pier', col)
 
 
 def build_zebra(col):
     """20 m urban road with a mid-block zebra crossing."""
     mb = MB()
-    section_urban(mb, straight_path(20.0), sidewalks=True, centre=False)
-    s = -2.0
-    while s <= 2.0 + 1e-6:
-        mb.box(s, 0, MZ, MZ + MT, ZEBRA_STRIPE_W, URB_W, 'MarkWhite')
-        s += ZEBRA_PITCH
-    return mb.finish('RW_Zebra', col)
+    pl = Plan()
+    sec = sec_urban(centre=False)
+    lay(pl, WORLD, -10.0, 10.0, sec)
+    lay_ports(pl, WORLD, sec, -10.0, 10.0)
+    zebra(pl, WORLD, -ZEBRA_LEN / 2, ZEBRA_LEN / 2, sec['half'])
+    for a, b in ((-10.0, -4.0), (4.0, 10.0)):
+        lay_line(pl, WORLD, a, b, 0.0, LW, 'MarkWhite', (DASH_U, GAP_U))
+    pl.build(mb)
+    return mb.finish('RW_Zebra', col, [port('a', (-10, 0), 180, 'urban'),
+                                       port('b', (10, 0), 0, 'urban')])
+
+
+# ---------------- checks ----------------
+def zfight_report(ob, near=0.02):
+    """Count triangles that have another, parallel face of the same object
+    directly over / under their centroid: 'same' = facing the same way
+    within `near` metres (they fight for the depth buffer), 'back' = back to
+    back within 1 mm (a hidden duplicate surface). Both must be 0."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.faces.ensure_lookup_table()
+    bvh = BVHTree.FromBMesh(bm)
+    same = back = 0
+    for f in bm.faces:
+        if f.calc_area() < 1e-6:
+            continue
+        c, n = f.calc_center_median(), f.normal
+        hit_same = hit_back = False
+        for pos, nrm, idx, dist in bvh.find_nearest_range(c, near):
+            if idx == f.index or nrm is None:
+                continue
+            d = pos - c
+            if (d - d.dot(n) * n).length > 1e-4:
+                continue
+            dot = nrm.dot(n)
+            if dot > 0.95:
+                hit_same = True
+            elif dot < -0.95 and dist < 1e-3:
+                hit_back = True
+        same += hit_same
+        back += hit_back
+    tris = len(bm.faces)
+    bm.free()
+    return {'tris': tris, 'same': same, 'back': back}
 
 
 # ---------------- assembly & export ----------------
@@ -874,7 +842,7 @@ BUILDERS = [
     build_ramp_entry, build_ramp_exit,
     build_streetlight, build_traffic_light, build_guardrail_straight,
     build_barrier_twc, build_bridge_pier, build_zebra,
-]
+] + STYLE_BUILDERS + TUNNEL_BUILDERS
 
 
 def export_glbs(obs):
@@ -886,9 +854,42 @@ def export_glbs(obs):
         bpy.context.view_layer.objects.active = ob
         path = os.path.join(GLB_DIR, ob.name + '.glb')
         bpy.ops.export_scene.gltf(filepath=path, use_selection=True,
-                                  export_format='GLB', export_apply=True)
+                                  export_format='GLB', export_apply=True,
+                                  export_extras=True)
         made.append(os.path.basename(path))
     return made
+
+
+def write_manifest(obs):
+    """roadkit.json: what a road builder needs to place and join elements."""
+    elements = {}
+    for ob in obs:
+        xs = [v.co.x for v in ob.data.vertices]
+        ys = [v.co.y for v in ob.data.vertices]
+        zs = [v.co.z for v in ob.data.vertices]
+        elements[ob.name] = {
+            'glb': 'glb/' + ob.name + '.glb',
+            'bounds': [[round(min(xs), 3), round(min(ys), 3), round(min(zs), 3)],
+                       [round(max(xs), 3), round(max(ys), 3), round(max(zs), 3)]],
+            'ports': json.loads(ob['roadkit_ports']),
+        }
+    doc = {
+        'frame': 'Blender: metres, Z up, heading in degrees CCW from +X; '
+                 'the GLBs are Y up (glTF), so x, y, z here is x, z, -y there',
+        'traffic': 'right',
+        'sections': {s['name']: {'half_pavement': s['half'],
+                                 'half_width': round(s['full'], 3)}
+                     for s in (sec_urban(), sec_country(), sec_motorway(),
+                               sec_motorway(bridge=True), sec_ramp())},
+        'styles': {k: {kk: vv for kk, vv in road_section(k).items()
+                       if kk in ('lanes', 'lane_w', 'band', 'ml', 'mr',
+                                 'edge', 'out_l', 'out_r')}
+                   for k in STYLES},
+        'elements': elements,
+    }
+    with open(MANIFEST_PATH, 'w') as fh:
+        json.dump(doc, fh, indent=1)
+        fh.write('\n')
 
 
 def layout_grid(obs, gap=15.0, max_row=1000.0):
@@ -920,15 +921,21 @@ def main():
     wipe('RW_Elements')
     col = get_col('RW_Elements')
     obs = [fn(col) for fn in BUILDERS]
+    checks = {ob.name: zfight_report(ob) for ob in obs}
     glbs = export_glbs(obs)
+    write_manifest(obs)
     layout_grid(obs)
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
+    if not globals().get('ROADKIT_NO_SAVE'):
+        bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     return {
         'elements': len(obs),
         'names': [ob.name for ob in obs],
         'glb_count': len(glbs),
         'blend': BLEND_PATH,
         'glb_dir': GLB_DIR,
+        'manifest': MANIFEST_PATH,
+        'zfight': {k: v for k, v in checks.items() if v['same'] or v['back']},
+        'tris': sum(v['tris'] for v in checks.values()),
     }
 
 

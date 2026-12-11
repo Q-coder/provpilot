@@ -51,6 +51,14 @@ namespace jsbgodot
         // The whole wait as one monotonic value: scenery 0-0.6, flight model
         // 0.6-0.85, stabilizing 0.85-1; 1 exactly when complete.
         double get_overall_progress() const;
+        // The intro zoom's bar and status: half the loading phases above,
+        // half the zoom's own progress (0..1). Monotonic, and full exactly
+        // when the simulation runs and the camera has arrived. Call once per
+        // frame while the intro plays, after update(); begin_intro() restarts it.
+        void begin_intro();
+        double update_intro(double zoom_progress, bool loading);
+        double get_intro_progress() const;
+        String get_intro_status_text() const;
         enum Phase { PHASE_SCENERY = 0, PHASE_FDM_INIT = 1, PHASE_STABILIZE = 2, PHASE_READY = 3 };
 
         // Config setters (defaults = historical GDScript constants). GDScript pushes
@@ -80,6 +88,9 @@ namespace jsbgodot
         double _phase_start_msec = 0.0;
         String _status_text;
         bool _complete = false;
+
+        double _intro = 0.0;
+        String _intro_status;
     };
 
 } // namespace jsbgodot

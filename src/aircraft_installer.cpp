@@ -26,6 +26,12 @@ static const char *const REQUIRED_FILES[] = {
 	"ask21/model/ask21_fg.glb",
 	"car/model/car.glb",
 	"re44/model/re44.glb",
+	"re44/model/ew4.glb",
+	"re450/model/re450.glb",
+	"re450/model/dpz_b.glb",
+	"re450/model/dpz_ab.glb",
+	"re450/model/dpz_bt.glb",
+	"br641/model/br641.glb",
 };
 // Never copied: Godot / OS metadata, Blender sources, the split GLTF pair and
 // loose textures already baked into the .glb.

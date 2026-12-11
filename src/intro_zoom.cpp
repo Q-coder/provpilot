@@ -27,6 +27,7 @@ void IntroZoom::_bind_methods()
 	ClassDB::bind_method(D_METHOD("cancel"), &IntroZoom::cancel);
 	ClassDB::bind_method(D_METHOD("set_hold_at_end", "hold"), &IntroZoom::set_hold_at_end);
 	ClassDB::bind_method(D_METHOD("get_hold_at_end"), &IntroZoom::get_hold_at_end);
+	ClassDB::bind_method(D_METHOD("get_progress"), &IntroZoom::get_progress);
 	ClassDB::bind_method(D_METHOD("is_holding"), &IntroZoom::is_holding);
 	ClassDB::bind_method(D_METHOD("set_intro_duration", "seconds"), &IntroZoom::set_intro_duration);
 	ClassDB::bind_method(D_METHOD("get_intro_duration"), &IntroZoom::get_intro_duration);
@@ -225,6 +226,11 @@ void IntroZoom::set_hold_at_end(bool hold)
 bool IntroZoom::get_hold_at_end() const
 {
 	return hold_at_end;
+}
+
+double IntroZoom::get_progress() const
+{
+	return playing ? Math::clamp(elapsed / intro_duration, 0.0, 1.0) : 1.0;
 }
 
 bool IntroZoom::is_holding() const

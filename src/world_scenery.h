@@ -89,6 +89,9 @@ namespace jsbgodot
         // the highest baked road triangle within ROAD_SURFACE_TOL_M of h_hint
         // (S3DRoadManager::surface_height_at), NAN when none is there.
         double road_surface_at(double lat, double lon, double h_hint) const;
+        // The roadway inside a tunnel under the point, within the same
+        // tolerance of h_hint (S3DRoadManager::tunnel_floor_at), or NAN.
+        double tunnel_floor_at(double lat, double lon, double h_hint) const;
         static constexpr double ROAD_SURFACE_TOL_M = 2.0;
         // Highest terrain among the threshold and four points along / across
         // the runway heading (±25 m / ±15 m in the LV95 grid), matching the

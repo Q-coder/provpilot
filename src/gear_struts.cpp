@@ -62,7 +62,7 @@ void GearStruts::measure(Unit &u, Node3D *ac)
 }
 
 // How far the tyre has to move along the aircraft's up axis to stand on the
-// FDM's contact point: both heights are taken along the local vertical (the
+// FDM's contact point. With weight on the wheel both heights are taken along the local vertical (the
 // tyre is round: its lowest point is a radius under its centre whatever the
 // pitch and bank), from the aircraft node. The node sits terrain_y_offset
 // along the local vertical and origin_forward_m along the nose from the CG.
@@ -76,7 +76,14 @@ bool GearStruts::shift_needed(const Unit &u, Node3D *ac, const JSBGodot *fdm, do
 	const Dictionary c = contacts[u.fdm_unit];
 	const Transform3D ax = ac->get_global_transform();
 	const Vector3 left = ax.basis.get_column(0).normalized(), up = ax.basis.get_column(1).normalized(), nose = ax.basis.get_column(2).normalized();
-	const Vector3 vertical = geo::up_at(ax.origin);
+	// Off the ground there is nothing to stand on: the strut hangs at full
+	// extension, a figure of the airframe alone. It is the level-attitude
+	// shift (heights along the aircraft's own up axis), so the wheels hold
+	// still through any pitch and bank. Measured along the local vertical a
+	// banked tyre's "lowest point" wanders by radius x (1 - cos bank), and any
+	// mismatch between the drawn track and the FDM's by its sine.
+	const bool airborne = !(bool)c["wow"];
+	const Vector3 vertical = airborne ? up : geo::up_at(ax.origin);
 	const double along = up.dot(vertical);
 	if (along < 0.3)
 	{

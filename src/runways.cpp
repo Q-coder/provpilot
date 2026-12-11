@@ -10,6 +10,8 @@
 #include <godot_cpp/classes/gltf_document.hpp>
 #include <godot_cpp/classes/gltf_state.hpp>
 #include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -52,6 +54,7 @@ void Runways::_bind_methods()
 	ClassDB::bind_method(D_METHOD("get_runway_count"), &Runways::get_runway_count);
 	ClassDB::bind_method(D_METHOD("get_model_count"), &Runways::get_model_count);
 	ClassDB::bind_method(D_METHOD("get_taxiway_count"), &Runways::get_taxiway_count);
+	ClassDB::bind_method(D_METHOD("get_fixture_count"), &Runways::get_fixture_count);
 	ClassDB::bind_method(D_METHOD("get_apron_count"), &Runways::get_apron_count);
 	ClassDB::bind_method(D_METHOD("get_light_count"), &Runways::get_light_count);
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "runway_count"), "", "get_runway_count");
@@ -137,6 +140,118 @@ void Runways::set_light_intensity(double v)
 {
 	ensure_material();
 	light_material->set_shader_parameter("intensity", Math::clamp(v, 0.0, 1.0));
+	if (fixture_dome_mat.is_valid())
+	{
+		fixture_dome_mat->set_emission_energy_multiplier(0.15 + 3.0 * Math::clamp(v, 0.0, 1.0)); // the dome glows when the lights are on
+	}
+}
+
+// Elevated taxiway edge light (ICAO type, as an L-861T): 0.355 m tall. A
+// profile (radius, height) turned in 8 steps: flange, frangible post, body
+// cone, clamp ring, ribbed blue dome. About 200 triangles.
+void Runways::ensure_fixture_mesh()
+{
+	if (fixture_mesh.is_valid())
+	{
+		return;
+	}
+	struct P { double r, z; int mat; };   // mat: 0 yellow, 1 ring grey, 2 dome; a row belongs to the part below it
+	static const P body[] = {{0.085, 0.0, 0}, {0.085, 0.012, 0}, {0.030, 0.020, 0}, {0.022, 0.032, 0}, {0.022, 0.150, 0}, {0.046, 0.178, 0}, {0.056, 0.200, 0},
+		{0.076, 0.200, 1}, {0.076, 0.216, 1}, {0.062, 0.216, 1}};
+	static const P dome[] = {{0.062, 0.216, 2}, {0.067, 0.262, 2}, {0.063, 0.305, 2}, {0.046, 0.340, 2}, {0.000, 0.355, 2}};
+	const int SEG = 8;
+	auto lathe = [&](const P *p, int n, PackedVector3Array &v, PackedVector3Array &nr, PackedColorArray &col) {
+		for (int k = 0; k + 1 < n; k++)
+		{
+			const Color cc = p[k + 1].mat == 0 ? Color(0.80, 0.55, 0.05) : (p[k + 1].mat == 1 ? Color(0.55, 0.56, 0.58) : Color(0.10, 0.25, 0.95));
+			for (int s = 0; s < SEG; s++)
+			{
+				const double a0 = Math_TAU * s / SEG, a1 = Math_TAU * (s + 1) / SEG;
+				const Vector3 q00(p[k].r * std::cos(a0), p[k].z, p[k].r * std::sin(a0)), q01(p[k].r * std::cos(a1), p[k].z, p[k].r * std::sin(a1));
+				const Vector3 q10(p[k + 1].r * std::cos(a0), p[k + 1].z, p[k + 1].r * std::sin(a0)), q11(p[k + 1].r * std::cos(a1), p[k + 1].z, p[k + 1].r * std::sin(a1));
+				// outward normal of the band, from its slope
+				const double dr = p[k + 1].r - p[k].r, dz = p[k + 1].z - p[k].z;
+				const double l = std::max(1e-9, std::hypot(dr, dz));
+				const double am = (a0 + a1) * 0.5;
+				const Vector3 nrm(std::cos(am) * dz / l, -dr / l, std::sin(am) * dz / l);
+				const Vector3 tri[6] = {q00, q10, q11, q00, q11, q01};
+				for (const Vector3 &t : tri)
+				{
+					v.push_back(t);
+					nr.push_back(nrm);
+					col.push_back(cc);
+				}
+			}
+		}
+	};
+	fixture_mesh.instantiate();
+	for (int part = 0; part < 2; part++)
+	{
+		PackedVector3Array v, nr;
+		PackedColorArray col;
+		if (part == 0)
+			lathe(body, (int)(sizeof(body) / sizeof(P)), v, nr, col);
+		else
+			lathe(dome, (int)(sizeof(dome) / sizeof(P)), v, nr, col);
+		Array arrays;
+		arrays.resize(Mesh::ARRAY_MAX);
+		arrays[Mesh::ARRAY_VERTEX] = v;
+		arrays[Mesh::ARRAY_NORMAL] = nr;
+		arrays[Mesh::ARRAY_COLOR] = col;
+		fixture_mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+	}
+	fixture_body_mat.instantiate();
+	fixture_body_mat->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+	fixture_body_mat->set_roughness(0.6);
+	fixture_body_mat->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+	fixture_dome_mat.instantiate();
+	fixture_dome_mat->set_albedo(Color(0.08, 0.20, 0.85));
+	fixture_dome_mat->set_roughness(0.15);
+	fixture_dome_mat->set_feature(BaseMaterial3D::FEATURE_EMISSION, true);
+	fixture_dome_mat->set_emission(Color(0.15, 0.35, 1.0));
+	fixture_dome_mat->set_emission_energy_multiplier(0.15);
+	fixture_dome_mat->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+	fixture_mesh->surface_set_material(0, fixture_body_mat);
+	fixture_mesh->surface_set_material(1, fixture_dome_mat);
+}
+
+// One MultiMesh per cell of the airport frame, so that only the fittings
+// near the camera are drawn (an airport has thousands).
+void Runways::add_fixtures(Node3D *parent, const PackedVector3Array &feet)
+{
+	if (parent == nullptr || feet.is_empty())
+	{
+		return;
+	}
+	ensure_fixture_mesh();
+	HashMap<int64_t, Vector<Vector3>> cells;
+	for (int i = 0; i < feet.size(); i++)
+	{
+		const int64_t cx = (int64_t)std::floor(feet[i].x / FIXTURE_CELL_M), cz = (int64_t)std::floor(feet[i].z / FIXTURE_CELL_M);
+		cells[(cx << 32) ^ (cz & 0xffffffffLL)].push_back(feet[i]);
+	}
+	for (const KeyValue<int64_t, Vector<Vector3>> &kv : cells)
+	{
+		Ref<MultiMesh> mm;
+		mm.instantiate();
+		mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+		mm->set_mesh(fixture_mesh);
+		mm->set_instance_count(kv.value.size());
+		Vector3 centre;
+		for (int i = 0; i < kv.value.size(); i++)
+			centre += kv.value[i];
+		centre /= (double)kv.value.size();
+		for (int i = 0; i < kv.value.size(); i++)
+			mm->set_instance_transform(i, Transform3D(Basis(), kv.value[i] - centre));
+		MultiMeshInstance3D *node = memnew(MultiMeshInstance3D);
+		node->set_name(vformat("TaxiEdgeLights_%d", (int64_t)parent->get_child_count()));
+		node->set_multimesh(mm);
+		node->set_position(centre);
+		node->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+		node->set_visibility_range_end(FIXTURE_RANGE_M);
+		parent->add_child(node);
+		fixture_count += kv.value.size();
+	}
 }
 
 Ref<ShaderMaterial> Runways::get_light_material()
@@ -163,7 +278,7 @@ void Runways::set_merged(const Dictionary &p_merged, const Callable &terrain_hei
 	lookup.clear();
 	merged = p_merged;
 	terrain_cb = terrain_height_geodetic;
-	runway_count = model_count = taxiway_count = apron_count = light_count = 0;
+	runway_count = model_count = taxiway_count = apron_count = light_count = fixture_count = 0;
 	const Array keys = merged.keys();
 	for (int i = 0; i < keys.size(); i++)
 	{
@@ -1025,7 +1140,10 @@ void Runways::gen_taxiway_lights(Lights &L, const Array &taxiways, const Transfo
 				for (double side : {-1.0, 1.0})
 				{
 					const Vector2 off = right * (side * (half_w + 1.5));
-					L.add(base + Vector3(off.x, 0.0, off.y), COL_BLUE, COL_BLUE, dir, 0, 0.7);
+					// beside the pavement, on the grass: the pavement's lift below the path
+					const Vector3 foot = base + Vector3(off.x, -TAXI_LIFT_M, off.y);
+					L.fixtures.push_back(foot);
+					L.add(foot + Vector3(0.0, TAXI_EDGE_LAMP_M, 0.0), COL_BLUE, COL_BLUE, dir, 0, 0.7);
 				}
 				s += TAXI_EDGE_SPACING_M;
 			}
@@ -1094,7 +1212,8 @@ void Runways::add_osm_lights(Lights &L, const Dictionary &ap, const Transform3D 
 		}
 		else if (kind == "txe")
 		{
-			L.add(p, COL_BLUE, COL_BLUE, axis, 0, 0.7);
+			L.fixtures.push_back(p);
+			L.add(p + Vector3(0.0, TAXI_EDGE_LAMP_M, 0.0), COL_BLUE, COL_BLUE, axis, 0, 0.7);
 		}
 		else if (kind == "als")
 		{
@@ -1199,6 +1318,7 @@ MeshInstance3D *Runways::build_lights(const String &icao, const Dictionary &ap, 
 	mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
 	mi->set_visibility_range_end(VISIBLE_RANGE_M);
 	light_count += L.size();
+	add_fixtures(mi, L.fixtures);
 	return mi;
 }
 

@@ -2810,10 +2810,14 @@ def way_under(index, ways, wi, e, n, deck_h, radius):
     return False
 
 
-def bake_corridor(terrain: Terrain, pts, prof, half_width, protect=None):
+def bake_corridor(terrain: Terrain, pts, prof, half_width, protect=None, cap_cells=0.75):
     """Terrain pixels within half_width + margin of the polyline take the
     profile height of the nearest point (road cut / embankment); where
-    corridors overlap the way with the nearest ribbon edge wins."""
+    corridors overlap the way with the nearest ribbon edge wins.
+    cap_cells: the pixels within this many pixel spacings of the ribbon
+    never end up above it. 0.75 keeps most of the ribbon free; 1.45 (the
+    cell's diagonal) every point of it, whatever lies beside it: a railway,
+    whose bed is not lifted over the ground like a road's ribbon."""
     step = terrain.tile_m / (terrain.px - 1)
     reach = half_width + max(CORRIDOR_MARGIN_MIN_M, step * math.sqrt(2.0) + 1.0)
     P = np.array(pts)
@@ -2879,7 +2883,7 @@ def bake_corridor(terrain: Terrain, pts, prof, half_width, protect=None):
                 # it: the blend with a higher neighbour's corridor used to
                 # lift the ground into the lower ribbon, and ground_under
                 # then raised the ribbon into a hump
-                under = m & (best_d <= half_width + 0.75 * step)
+                under = m & (best_d <= half_width + cap_cells * step)
                 if under.any():
                     sub = cap[r0:r1 + 1, c0:c1 + 1]
                     sub[under] = np.minimum(sub[under], best_h[under] + CAP_ABOVE_M)
