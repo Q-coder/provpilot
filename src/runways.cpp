@@ -166,7 +166,7 @@ void Runways::ensure_fixture_mesh()
 			const Color cc = p[k + 1].mat == 0 ? Color(0.80, 0.55, 0.05) : (p[k + 1].mat == 1 ? Color(0.55, 0.56, 0.58) : Color(0.10, 0.25, 0.95));
 			for (int s = 0; s < SEG; s++)
 			{
-				const double a0 = Math_TAU * s / SEG, a1 = Math_TAU * (s + 1) / SEG;
+				const double a0 = Math::TAU * s / SEG, a1 = Math::TAU * (s + 1) / SEG;
 				const Vector3 q00(p[k].r * std::cos(a0), p[k].z, p[k].r * std::sin(a0)), q01(p[k].r * std::cos(a1), p[k].z, p[k].r * std::sin(a1));
 				const Vector3 q10(p[k + 1].r * std::cos(a0), p[k + 1].z, p[k + 1].r * std::sin(a0)), q11(p[k + 1].r * std::cos(a1), p[k + 1].z, p[k + 1].r * std::sin(a1));
 				// outward normal of the band, from its slope
@@ -857,7 +857,7 @@ void Runways::add_disc(Batch &batch, const Vector3 &centre, double radius, doubl
 	const int c = batch.add_vertex(centre, Vector2(0.5 * radius, along), c0, c1);
 	for (int k = 0; k < n; k++)
 	{
-		const double ang = Math_TAU * (double)k / (double)n;
+		const double ang = Math::TAU * (double)k / (double)n;
 		batch.add_vertex(centre + Vector3(std::cos(ang) * radius, 0.0, std::sin(ang) * radius), Vector2(radius, along + std::sin(ang) * radius), c0, c1);
 	}
 	for (int k = 0; k < n; k++)

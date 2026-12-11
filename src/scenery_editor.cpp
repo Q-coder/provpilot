@@ -122,7 +122,7 @@ void SceneryViewGizmo::_draw()
 		else
 		{
 			draw_circle(it.pos, KNOB, Color(col.r, col.g, col.b, fade * 0.35));
-			draw_arc(it.pos, KNOB, 0.0, Math_TAU, 24, col, 1.5, true);
+			draw_arc(it.pos, KNOB, 0.0, Math::TAU, 24, col, 1.5, true);
 		}
 		Array hb;
 		hb.push_back(it.name);
@@ -969,7 +969,7 @@ Basis SceneryEditor::heading_basis() const
 void SceneryEditor::apply_camera()
 {
 	const Basis enu = enu_basis();
-	const Basis b = enu * heading_basis() * Basis(Vector3(0, 1, 0), Math_PI) * Basis(Vector3(1, 0, 0), pitch);
+	const Basis b = enu * heading_basis() * Basis(Vector3(0, 1, 0), Math::PI) * Basis(Vector3(1, 0, 0), pitch);
 	cam->set_global_transform(Transform3D(b, pos));
 }
 
@@ -1081,8 +1081,8 @@ Dictionary SceneryEditor::focus() const
 void SceneryEditor::set_view(double heading_rad, double pitch_rad)
 {
 	const Dictionary f = focus();
-	yaw = Math::fposmod(heading_rad, Math_TAU);
-	pitch = CLAMP(pitch_rad, -Math_PI * 0.5, Math_PI * 0.5);
+	yaw = Math::fposmod(heading_rad, Math::TAU);
+	pitch = CLAMP(pitch_rad, -Math::PI * 0.5, Math::PI * 0.5);
 	if (!f.is_empty())
 	{
 		apply_camera();
@@ -1096,7 +1096,7 @@ void SceneryEditor::set_view(double heading_rad, double pitch_rad)
 // Space: straight down; Shift+Space: straight down and north up.
 void SceneryEditor::view_top(bool north_up)
 {
-	set_view(north_up ? 0.0 : yaw, -Math_PI * 0.5);
+	set_view(north_up ? 0.0 : yaw, -Math::PI * 0.5);
 }
 
 // Gizmo click: "x" from the east looking west, "-x" from the west, "y" from
@@ -1114,7 +1114,7 @@ void SceneryEditor::view_axis(const String &axis)
 	else if (axis == "-y")
 		set_view(0.0, side_pitch);
 	else if (axis == "z")
-		set_view(yaw, -Math_PI * 0.5);
+		set_view(yaw, -Math::PI * 0.5);
 	else if (axis == "-z")
 		set_view(yaw, 0.0);
 }
@@ -1564,7 +1564,7 @@ void SceneryEditor::update_preview()
 		Array ring;
 		for (int k = 0; k < 33; k++)
 		{
-			const double ang = Math_TAU * k / 32.0;
+			const double ang = Math::TAU * k / 32.0;
 			ring.push_back(circle_centre + Vector2(std::cos(ang), std::sin(ang)) * r);
 		}
 		preview_polyline(ring);

@@ -7,7 +7,7 @@
 [submodule "godot"]
 	path = godot
 	url = https://github.com/Q-coder/godot.git
-	branch = 4.7-flightsim
+	branch = 4.8-flightsim
 [submodule "provpilot/addons/scenery3d"]
 	path = provpilot/addons/scenery3d
 	url = https://github.com/Q-coder/scenery3d.git

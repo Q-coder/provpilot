@@ -2678,7 +2678,7 @@ void VfrMap::draw_world(CanvasItem *ci)
             PackedVector2Array hex;
             for (int k = 0; k <= 6; k++)
             {
-                const double a = Math_PI / 6.0 + k * Math_PI / 3.0;
+                const double a = Math::PI / 6.0 + k * Math::PI / 3.0;
                 hex.push_back(sp + Vector2(std::cos(a), std::sin(a)) * 6.0);
             }
             ci->draw_polyline(hex, C_VOR, 1.5, false);
@@ -2689,7 +2689,7 @@ void VfrMap::draw_world(CanvasItem *ci)
             ci->draw_circle(sp, 1.8, C_NDB);
             for (int k = 0; k < 12; k++)
             {
-                const double a = k * Math_PI / 6.0;
+                const double a = k * Math::PI / 6.0;
                 ci->draw_circle(sp + Vector2(std::cos(a), std::sin(a)) * 6.0, 0.9, C_NDB);
             }
         }

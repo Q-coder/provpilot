@@ -909,15 +909,15 @@ namespace jsbgodot
             const String plane = raw.get("axis-alignment", "xy-plane");
             Basis b;
             if (plane == "yz-plane")
-                b = Basis(Vector3(0, 1, 0), Math_PI / 2); // facing +x (aft), baseline -z (= +y_fg, right)
+                b = Basis(Vector3(0, 1, 0), Math::PI / 2); // facing +x (aft), baseline -z (= +y_fg, right)
             else if (plane == "reversed-yz-plane")
-                b = Basis(Vector3(0, 1, 0), -Math_PI / 2);
+                b = Basis(Vector3(0, 1, 0), -Math::PI / 2);
             else if (plane == "xy-plane")
-                b = Basis(Vector3(1, 0, 0), -Math_PI / 2); // facing up
+                b = Basis(Vector3(1, 0, 0), -Math::PI / 2); // facing up
             else if (plane == "reversed-xy-plane")
-                b = Basis(Vector3(1, 0, 0), Math_PI / 2);
+                b = Basis(Vector3(1, 0, 0), Math::PI / 2);
             else if (plane == "reversed-xz-plane")
-                b = Basis(Vector3(0, 1, 0), Math_PI);
+                b = Basis(Vector3(0, 1, 0), Math::PI);
             // a hair in front of the panel face so the digits never z-fight the window
             lb->set_transform(Transform3D(b, b.xform(Vector3(0, 0, 0.0003))));
             lb->set_draw_flag(Label3D::FLAG_SHADED, false);

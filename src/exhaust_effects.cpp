@@ -228,7 +228,7 @@ Ref<ArrayMesh> ExhaustEffects::build_haze_mesh(double radius, double length) con
 		const double rad = radius * (1.0 + 1.8 * t);
 		for (int s = 0; s <= SEG; s++)
 		{
-			const double a = Math_TAU * s / SEG;
+			const double a = Math::TAU * s / SEG;
 			verts.push_back(Vector3(std::cos(a) * rad, std::sin(a) * rad, -t * length));
 			normals.push_back(Vector3(std::cos(a), std::sin(a), 0.0));
 			uvs.push_back(Vector2((double)s / SEG, t));
@@ -256,7 +256,7 @@ Ref<ArrayMesh> ExhaustEffects::build_haze_mesh(double radius, double length) con
 		colors.push_back(Color(0, 1, 1, 1));
 		for (int s = 0; s <= SEG; s++)
 		{
-			const double a = Math_TAU * s / SEG;
+			const double a = Math::TAU * s / SEG;
 			verts.push_back(Vector3(std::cos(a) * rad, std::sin(a) * rad, -t * length));
 			normals.push_back(Vector3(0, 0, 1));
 			uvs.push_back(Vector2(1.0, t));
@@ -465,7 +465,7 @@ void ExhaustEffects::rebuild_trail()
 			const double die = 1.0 - Math::smoothstep(TRAIL_LIFE_S * 0.5, TRAIL_LIFE_S, age);
 			const double alpha = 0.36 * form * die * keep * p.density;
 			const Vector3 c = p.pos - anchor;
-			const double ang = p.seed * Math_TAU;
+			const double ang = p.seed * Math::TAU;
 			const double h = size * 0.5 * 1.25; // the disc's soft edge lies inside the quad
 			const Vector3 rx = (cx * std::cos(ang) + cy * std::sin(ang)) * h;
 			const Vector3 ry = (cy * std::cos(ang) - cx * std::sin(ang)) * h;

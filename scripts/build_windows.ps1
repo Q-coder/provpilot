@@ -13,7 +13,7 @@
 # Prerequisites (must be on PATH):
 #   - Visual Studio 2019+ (run from a VS Developer Command Prompt, or let this
 #     script locate vcvars64.bat automatically)
-#   - CMake, SCons  (pip install scons)
+#   - CMake, SCons  (pip install scons zstandard)
 #   - Python 3
 #
 # Usage (from repo root, or anywhere):

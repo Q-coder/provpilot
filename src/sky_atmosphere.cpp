@@ -319,7 +319,7 @@ Vector2 SkyAtmosphere::current_time()
 // observer's local frame, rotated into ECEF.
 Vector3 SkyAtmosphere::solar_direction(double lat_deg, double lon_deg, double doy, double utc_hours)
 {
-	const double g = Math_TAU / 365.0 * (doy - 1.0 + (utc_hours - 12.0) / 24.0);
+	const double g = Math::TAU / 365.0 * (doy - 1.0 + (utc_hours - 12.0) / 24.0);
 	const double eqtime = 229.18 * (0.000075 + 0.001868 * std::cos(g) - 0.032077 * std::sin(g)
 			- 0.014615 * std::cos(2.0 * g) - 0.040849 * std::sin(2.0 * g)); // minutes
 	const double decl = 0.006918 - 0.399912 * std::cos(g) + 0.070257 * std::sin(g)

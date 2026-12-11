@@ -1,4 +1,15 @@
 
+# godot-cpp for 4.8 picks its API file by version and ships single-precision
+# ones only. The double-precision engine needs the API dumped from that editor
+# (docs/MACOS_SETUP.md: --dump-extension-api into godot-cpp/gdextension/).
+import os
+from SCons.Script import ARGUMENTS
+if "custom_api_file" not in ARGUMENTS and "api_version" not in ARGUMENTS:
+    _api = os.path.join(Dir('#').abspath, "godot-cpp", "gdextension", "extension_api.json")
+    if not os.path.isfile(_api):
+        raise SystemExit("Missing " + _api + ": dump it from the double-precision editor with --dump-extension-api")
+    ARGUMENTS["custom_api_file"] = _api
+
 env = SConscript('godot-cpp/SConstruct')
 
 # Local dependency paths, adapt them to your setup

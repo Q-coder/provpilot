@@ -228,7 +228,7 @@ void SceneryEditor::update_gizmo()
 			bool ok = true;
 			for (int k = 0; k <= 64 && ok; k++)
 			{
-				const double ang = Math_TAU * k / 64.0;
+				const double ang = Math::TAU * k / 64.0;
 				const Vector3 w = gizmo_origin + (u * std::cos(ang) + v * std::sin(ang)) * L;
 				if (cam->is_position_behind(w))
 					ok = false;
@@ -924,7 +924,7 @@ void SceneryGizmoOverlay::_draw()
 		if (h.kind == 3)
 		{
 			draw_circle(h.pts[0], 8.0, shade);
-			draw_arc(h.pts[0], 8.0, 0.0, Math_TAU, 32, col, on ? 3.0 : 2.0, true);
+			draw_arc(h.pts[0], 8.0, 0.0, Math::TAU, 32, col, on ? 3.0 : 2.0, true);
 			continue;
 		}
 		if (h.kind == 1)

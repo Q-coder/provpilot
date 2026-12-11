@@ -455,7 +455,7 @@ Transform3D RailTraffic::vehicle(const Path &p, double centre, double bogie, dou
 	Transform3D xf = WorldScenery::ac_transform_at((fe + be) * 0.5, (fn + bn) * 0.5, (fz + bz) * 0.5 + RAIL_TOP_DRAWN_M, hd, Vector3(1, 1, 1));
 	xf.basis = xf.basis * Basis(Vector3(1, 0, 0), -pt);
 	if (turned)
-		xf.basis = xf.basis * Basis(Vector3(0, 1, 0), Math_PI);
+		xf.basis = xf.basis * Basis(Vector3(0, 1, 0), Math::PI);
 	xf.origin -= anchor;
 	return xf;
 }

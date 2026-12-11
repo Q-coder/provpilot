@@ -1,6 +1,6 @@
 # ProvPilot — shared agent rules
 
-Godot 4.7 flight simulator (custom **double-precision** engine) + C++ GDExtension
+Godot 4.8 flight simulator (custom **double-precision** engine) + C++ GDExtension
 (`src/` → `provpilot/bin/libprovpilot`) + statically linked JSBSim. Agentic coding runs
 on the Mac Studio; LLM inference is served by Unsloth Studio on the Windows box at
 `http://192.168.178.151:8888/v1` (Mac-local fallback: `http://localhost:8888/v1`). Sync

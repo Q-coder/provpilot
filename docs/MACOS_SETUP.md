@@ -2,7 +2,7 @@
 
 Guide for building and running ProvPilot on macOS with a Metal-only
 double-precision Godot engine optimized for Apple M4 Max. Tracks the
-`4.7-flightsim` branch of the Godot fork (Godot 4.7).
+`4.8-flightsim` branch of the Godot fork (Godot 4.8).
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ double-precision Godot engine optimized for Apple M4 Max. Tracks the
 - **Apple Silicon Mac** (M1 or newer; optimized for M4 Max)
 - **Xcode Command Line Tools** (`xcode-select --install`)
 - **Python 3** with venv (`python3 -m venv .venv`)
-- **SCons** (`pip install scons` inside the venv)
+- **SCons** and **zstandard** (`pip install scons zstandard` inside the venv; the Godot 4.8 build needs zstandard)
 - **CMake** (`brew install cmake`)
 
 ## Quick Start
@@ -25,7 +25,7 @@ double-precision Godot engine optimized for Apple M4 Max. Tracks the
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install scons
+   pip install scons zstandard
    ```
 
 3. **Build JSBSim:**
@@ -89,7 +89,7 @@ double-precision Godot engine optimized for Apple M4 Max. Tracks the
    godot/bin/godot.macos.editor.double.arm64 --editor --path provpilot
    ```
 
-## Upgrading the Godot Engine (e.g. 4.7 → 4.8)
+## Upgrading the Godot Engine (e.g. 4.8 → 4.9)
 
 A major engine bump touches every layer of the build. Do these **in order** —
 the dependency chain is what makes upgrades fail in subtle, runtime-only ways:
@@ -153,25 +153,16 @@ the dependency chain is what makes upgrades fail in subtle, runtime-only ways:
 > **not** a bundle defect — `lsregister -f <app>` + `killall Dock`, or
 > `sudo rm -rf /Library/Caches/com.apple.iconservices.store`.
 
-## What's Different: 4.7-flightsim Branch
+## What's Different: 4.8-flightsim Branch
 
-The `4.7-flightsim` branch contains macOS-specific optimizations to the Godot 4.7 engine:
+The `4.8-flightsim` branch is Godot 4.8-stable plus one file, `custom.py`, which
+sets the build options: double precision, Metal only on macOS (no Vulkan /
+MoltenVK), Vulkan on Windows (no D3D12), `optimize=speed` and ThinLTO. The
+engine patches of the early fork (M4 compiler flags, Metal residency sets) are
+gone since the 4.7 merge; upstream has its own residency sets now.
 
-### Build System (`platform/macos/detect.py`)
-
-| Change | Detail |
-|--------|--------|
-| Metal-only rendering | Vulkan/MoltenVK and D3D12 backends removed (`vulkan=no opengl3=no`) |
-| `-mcpu=apple-m4` | Compiler targets M4 Max instruction scheduling and branch prediction |
-| ThinLTO default | Link-time optimization enabled by default (was `none`) for cross-module inlining |
-| `-ffp-contract=fast` | Fused multiply-add enabled (was `off`), leverages M4 FMA units |
-| macOS 14.0 minimum | Raises deployment target from 11.0 to 14.0, unlocking MSL 3.1 and native image atomics |
-
-### Metal Driver (`drivers/metal/rendering_device_driver_metal.mm`)
-
-| Change | Detail |
-|--------|--------|
-| Residency sets (macOS 15+) | GPU resources are pre-committed to a `MTLResidencySet` on creation, reducing page faults during terrain tile streaming. Gracefully skipped on macOS 14. |
+Godot 4.8 builds for macOS 13.0 or newer on Apple silicon (4.7: 11.0), which
+is what `application/min_macos_version_arm64` in `export_presets.cfg` says.
 
 ### Double Precision
 

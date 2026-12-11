@@ -475,9 +475,9 @@ Dictionary SceneryDesign::arc_sweep(const Vector2 &a, const Vector2 &v, const Ve
 	const double ang_a = (a - c).angle();
 	const double ang_v = (v - c).angle();
 	const double ang_b = (b - c).angle();
-	const double sweep_ccw = Math::fposmod(ang_b - ang_a, Math_TAU);
-	const double via_ccw = Math::fposmod(ang_v - ang_a, Math_TAU);
-	const double sweep = via_ccw <= sweep_ccw ? sweep_ccw : sweep_ccw - Math_TAU;
+	const double sweep_ccw = Math::fposmod(ang_b - ang_a, Math::TAU);
+	const double via_ccw = Math::fposmod(ang_v - ang_a, Math::TAU);
+	const double sweep = via_ccw <= sweep_ccw ? sweep_ccw : sweep_ccw - Math::TAU;
 	Dictionary out;
 	out["c"] = c;
 	out["r"] = (double)circ["r"];
@@ -539,7 +539,7 @@ Dictionary SceneryDesign::tangent_arc_via(const Vector2 &p, const Vector2 &t, co
 	const double ang_q = (q - centre).angle();
 	double sweep = ang_q - ang_p;
 	// the arc leaves p along t: for a left-hand centre it turns counter-clockwise
-	sweep = r > 0.0 ? Math::fposmod(sweep, Math_TAU) : Math::fposmod(sweep, Math_TAU) - Math_TAU;
+	sweep = r > 0.0 ? Math::fposmod(sweep, Math::TAU) : Math::fposmod(sweep, Math::TAU) - Math::TAU;
 	const double mid = ang_p + sweep * 0.5;
 	Dictionary out;
 	out["via"] = centre + Vector2(std::cos(mid), std::sin(mid)) * std::abs(r);
@@ -577,13 +577,13 @@ Array SceneryDesign::add_circle(const Vector2 &centre, double radius, const Dict
 	Array ids;
 	for (int k = 0; k < segments; k++)
 	{
-		const double ang = Math_TAU * k / segments;
+		const double ang = Math::TAU * k / segments;
 		ids.push_back(add_node(centre.x + std::cos(ang) * radius, centre.y + std::sin(ang) * radius));
 	}
 	for (int k = 0; k < segments; k++)
 	{
 		const int eid = add_edge(ids[k], ids[(k + 1) % segments], attrs);
-		const double mid = Math_TAU * (k + 0.5) / segments;
+		const double mid = Math::TAU * (k + 0.5) / segments;
 		if (eid > 0)
 		{
 			set_edge_via(eid, centre + Vector2(std::cos(mid), std::sin(mid)) * radius);
@@ -758,12 +758,12 @@ int SceneryDesign::split_edge(int id, double e, double n)
 		if (!sw.is_empty())
 		{
 			const double ang_p = (p - Vector2(sw["c"])).angle();
-			double tp = Math::fposmod(ang_p - (double)sw["ang_a"], Math_TAU) / Math_TAU;
+			double tp = Math::fposmod(ang_p - (double)sw["ang_a"], Math::TAU) / Math::TAU;
 			if ((double)sw["sweep"] < 0.0)
 			{
 				tp = 1.0 - tp;
 			}
-			tp = tp * Math_TAU / std::abs((double)sw["sweep"]);
+			tp = tp * Math::TAU / std::abs((double)sw["sweep"]);
 			tp = Math::clamp(tp, 0.02, 0.98);
 			if (e1 > 0)
 			{

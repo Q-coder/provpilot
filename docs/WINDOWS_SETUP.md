@@ -5,8 +5,8 @@ Guide for building and running ProvPilot on Windows (tested on Windows 11, MSVC 
 ## Prerequisites
 
 - **Visual Studio 2019** (or newer) with C++ Desktop workload
-- **Godot 4.7** (standard build, not .NET)
-- **SCons** (`pip install scons`)
+- **Godot 4.8** (standard build, not .NET)
+- **SCons** and **zstandard** (`pip install scons zstandard`; the Godot 4.8 build needs zstandard)
 - **CMake** (included with Visual Studio)
 - **Python 3** (for scenery pipeline scripts)
 - **Windows Developer Mode** (optional, for native Git symlinks)

@@ -437,7 +437,7 @@ void ControlSurfaces::update_gear(const JSBGodot *fdm, double delta)
 			if (leg.roll)
 			{
 				leg.spin = Math::wrapf(leg.spin + roll_delta / leg.radius,
-						-Math_TAU, Math_TAU);
+						-Math::TAU, Math::TAU);
 				basis = basis * Basis(leg.roll_axis, (real_t)leg.spin);
 			}
 			if (leg.steer)
@@ -475,7 +475,7 @@ void ControlSurfaces::update_gear(const JSBGodot *fdm, double delta)
 			Transform3D wb = leg.wheel_base;
 			if (leg.roll)
 			{
-				leg.spin = Math::wrapf(leg.spin + roll_delta / leg.radius, -Math_TAU, Math_TAU);
+				leg.spin = Math::wrapf(leg.spin + roll_delta / leg.radius, -Math::TAU, Math::TAU);
 				wb.basis = wb.basis * Basis(leg.roll_axis, (real_t)leg.spin);
 			}
 			Transform3D st = apply_steer(wb, steer_basis,

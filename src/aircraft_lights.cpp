@@ -594,7 +594,7 @@ void AircraftLights::apply_states()
 				if (f.retractable && f.ext < 1.0)
 				{
 					// the beam swings with the lamp: straight down when stowed
-					const double a = (1.0 - f.ext) * Math_PI * 0.5;
+					const double a = (1.0 - f.ext) * Math::PI * 0.5;
 					dir = (dir * std::cos(a) + down * std::sin(a)).normalized();
 				}
 				// spot lights shine along -Z

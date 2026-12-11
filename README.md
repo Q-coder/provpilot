@@ -219,7 +219,7 @@ cd provpilot
 # 1. JSBSim (static library)
 cmake -S jsbsim -B jsbsim/build -DCMAKE_BUILD_TYPE=Release && cmake --build jsbsim/build --target libJSBSim
 
-# 2. the Godot editor, double precision (submodule godot, branch 4.7-flightsim)
+# 2. the Godot editor, double precision (submodule godot, branch 4.8-flightsim; needs the Python modules scons and zstandard)
 (cd godot && scons platform=macos arch=arm64 target=editor precision=double)
 
 # 3. the extensions: ProVPilot itself and Scenery3D

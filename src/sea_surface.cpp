@@ -47,7 +47,7 @@ void SeaSurface::build_mesh(double radius_m, double planet_radius)
 		const double drop = planet_radius * (1.0 - std::cos(ang));
 		for (int s = 0; s < SEGMENTS; s++)
 		{
-			const double th = Math_TAU * (double)s / SEGMENTS;
+			const double th = Math::TAU * (double)s / SEGMENTS;
 			verts.push_back(Vector3(horiz * std::sin(th), -drop, horiz * std::cos(th)));
 		}
 		r *= ratio;
