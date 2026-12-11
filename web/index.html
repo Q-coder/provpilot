@@ -524,7 +524,7 @@
         <tr><th>Country</th><th>Pack</th><th>Size</th><th>SHA-256</th></tr>
       </thead>
       <tbody>
-        <tr><td>Switzerland</td><td><a class="zip" href="https://www.md80.ch/provpilot/scenery/switzerland-base-base-v1.zip">terrain, airports, roads &amp; rail (Z&uuml;rich area)</a></td><td class="size">0.19 GiB</td><td><code class="sha">29833892&hellip;9949a198</code></td></tr>
+        <tr><td>Switzerland</td><td><a class="zip" href="https://www.md80.ch/provpilot/scenery/switzerland-base-base-v3.zip">terrain, airports, forests, road and rail network of the whole country</a></td><td class="size">6.09 GiB</td><td><code class="sha">792d5032&hellip;01df858e</code></td></tr>
         <tr><td>Germany</td><td><a class="zip" href="https://www.md80.ch/provpilot/scenery/germany-base-v1.zip">terrain, airports</a></td><td class="size">1.28 GiB</td><td><code class="sha">3107241a&hellip;f12e3b4f</code></td></tr>
         <tr><td>Austria</td><td><a class="zip" href="https://www.md80.ch/provpilot/scenery/austria-base-v1.zip">terrain, airports</a></td><td class="size">0.33 GiB</td><td><code class="sha">52415a36&hellip;b90aad48</code></td></tr>
         <tr><td>Italy</td><td><a class="zip" href="https://www.md80.ch/provpilot/scenery/italy-base-v1.zip">terrain, airports</a></td><td class="size">1.19 GiB</td><td><code class="sha">cba5d038&hellip;be920d7f</code></td></tr>
@@ -571,7 +571,7 @@
         <li><strong>Road kit</strong> &mdash; roads are assembled from a kit of European road elements: motorways with two and three lanes, main and minor roads, ramps, roundabouts, bridges, tunnels and their portals. A new bake builds the network from OpenStreetMap out of matching parts.</li>
         <li><strong>Rail kit and rail traffic</strong> &mdash; tracks, points, platforms, bridges and tunnels as kit elements, baked from OpenStreetMap and swissTLM3D, with trains running to a timetable where a railway has been baked.</li>
         <li><strong>Trains to drive</strong> &mdash; the SBB Re&nbsp;450 S-Bahn double-deck train and the DB&nbsp;641 diesel railcar join the car and the Re&nbsp;4/4 in the Vehicles frame; they start on a station track.</li>
-        <li><strong>Scenery for the new kits</strong> &mdash; the base scenery packs still carry the earlier roads; road and rail scenery built with the kits is not in the packs yet.</li>
+        <li><strong>Switzerland base pack v3</strong> &mdash; the Swiss base pack now carries the road network and the railways of the whole country built with the kits, with the track graph and timetable the trains use. It grows from 0.4 to 6.1&nbsp;GiB; Settings &rarr; Downloads offers it as an update.</li>
         <li><strong>Start-up and safety nets</strong> &mdash; one loading bar for the whole wait before a flight; the Scenery Library is a table in priority order with move arrows and marks missing folders; a watchdog catches a diverging flight model instead of freezing the simulation; Resume after a crash sets the aircraft down at rest.</li>
       </ul>
     </article>
@@ -794,14 +794,14 @@ Promise.all([
 
   // Switzerland scenery packs (mirrors scenery_manifest.json) ────────────
   const SCENERY_BASE = "https://www.md80.ch/provpilot/scenery/";
-  const CH_BASE   = { url: SCENERY_BASE + "switzerland-base-base-v1.zip", size: "0.19 GiB" };
+  const CH_BASE   = { url: SCENERY_BASE + "switzerland-base-base-v3.zip", size: "6.09 GiB" };
 
   const popupHtml = (b, name, center) => {
     if (!b)                   return `<h3>${name}</h3><div class="meta">No bundle planned yet.</div>`;
     if (b.status === "soon")  return `<h3>${name}</h3><div class="meta">Coming soon.</div>`;
     return `<h3>${name}</h3>
             <div class="meta">
-              Covered by the Switzerland base pack (30&nbsp;m terrain, airports, Z&uuml;rich-area roads and rail).
+              Covered by the Switzerland base pack (30&nbsp;m terrain, airports, the road and rail network).
               Install in-app via <strong>Settings &rarr; Downloads</strong>, or download it directly:
               <ul style="margin:8px 0 0; padding-left: 18px;">
                 <li><a href="${CH_BASE.url}">Switzerland base</a>

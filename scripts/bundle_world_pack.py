@@ -4,8 +4,8 @@ downloader (Settings → Downloads, `src/scenery_downloader_panel.cpp`).
 
 The base tier (docs/WORLD_SCENERY_DESIGN.md §11, §13.1) is one 34 px float32
 terrain tile per square kilometre plus the airport catalog of the region
-(`airports/runways.json`) and, where baked, the base roads and railways
-(`roads/`). It is what `scripts/world_regions.json` registers and
+(`airports/runways.json`) and, where baked, the base roads (`roads/`) and
+railways (`rails/`, with the track graph and timetable the trains use). It is what `scripts/world_regions.json` registers and
 `build_world_strip.sh` bakes to `<build_root>/<id>/<Subdir>/`. This script
 packs those folders, one ZIP per region, and writes the manifest the
 downloader fetches:
@@ -51,8 +51,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = ROOT / "scripts" / "world_regions.json"
 DEFAULT_BASE_URL = "https://www.md80.ch/provpilot/scenery/"
-DEFAULT_SUBDIRS = ("terrain", "airports", "roads", "map_overview", "vegetation")
+DEFAULT_SUBDIRS = ("terrain", "airports", "roads", "rails", "map_overview", "vegetation")
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
+# Bake leftovers the sim never reads: the roadnet bake's per-box results
+# (roads/parts/*.json, merged into manifest.json / roadmap.json at the end).
+SKIP_DIRS = {"roads/parts"}
 
 
 def fmt_size(n: float) -> str:
@@ -84,8 +87,8 @@ def iter_files(src_dir: Path, subdirs: tuple[str, ...]):
         if not d.is_dir():
             continue
         for dirpath, dirnames, filenames in os.walk(d):
-            dirnames.sort()
             rel_dir = Path(dirpath).relative_to(src_dir)
+            dirnames[:] = sorted(n for n in dirnames if (rel_dir / n).as_posix() not in SKIP_DIRS)
             for name in sorted(filenames):
                 if name in SKIP_NAMES:
                     continue
@@ -173,7 +176,7 @@ def main() -> int:
     ap.add_argument("--out-dir", default=None, help="Where the ZIPs go (default: <build_root>/world-packs)")
     ap.add_argument("--version", default="1", help="Pack version tag in the filename and the manifest")
     ap.add_argument("--subdirs", default=",".join(DEFAULT_SUBDIRS),
-                    help="Comma-separated asset folders to pack (default terrain,airports,roads,map_overview)")
+                    help="Comma-separated asset folders to pack (default terrain,airports,roads,rails,map_overview,vegetation)")
     ap.add_argument("--stored", action="store_true", help="No compression (ZIP_STORED)")
     ap.add_argument("--dry-run", action="store_true", help="Count files and bytes only")
     ap.add_argument("--manifest", action="store_true", help="Also write scenery_manifest.json in the output dir")
